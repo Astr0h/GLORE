@@ -771,6 +771,23 @@ def cmd_fitstems(a) -> dict:
     allm = sum(x for t, x in tracks.items() if not next((tt for tt in plan["tracks"] if tt["id"] == t), {}).get("guide"))
     f = fit(lead, allm, sr)
     print(f"{f['harmony']!s:>7}  EVERYTHING BUT THE LEAD   worst moments: {f['worst_moments']}", flush=True)
+    # what would have fixed it? slide the music in time (beats) and pitch (semitones) against the lead
+    from glore_engine.fitmeter import harmony, sung_pitch, _mono
+    import librosa
+    bpm = float(plan.get("bpm") or 120)
+    v = _mono(lead, sr)
+    pv = sung_pitch(v)
+    mm = _mono(allm, sr)[:len(v)]
+    best = []
+    for k in range(-4, 5):
+        sh = int(round(k * 60.0 / bpm * sr))
+        x = np.roll(mm, sh)
+        for st in (0, -2, -1, 1, 2, 5, -5):
+            y = x if st == 0 else librosa.effects.pitch_shift(x, sr=sr, n_steps=st)
+            h, _ = harmony(v, y, pv)
+            best.append((round(float(h), 3), k, st))
+    best.sort(reverse=True)
+    print("  best fixes (harmony, shift beats, semitones):", best[:6], flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     return {"rows": rows}
 

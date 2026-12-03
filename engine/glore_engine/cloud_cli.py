@@ -919,7 +919,7 @@ def cmd_produce(a) -> dict:
     run = os.environ.get("GITHUB_RUN_ID")
     idle = 30 if a.preview else 10   # while comparing previews the GPU stays warm between them
     if a.preview:
-        takes = takes[:2]
+        takes = takes[:1]   # one take: half the time
 
     # 1. ears
     map_id = uuid.uuid4().hex[:10]

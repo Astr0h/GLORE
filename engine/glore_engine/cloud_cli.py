@@ -788,6 +788,12 @@ def cmd_fitstems(a) -> dict:
             best.append((round(float(h), 3), k, st))
     best.sort(reverse=True)
     print("  best fixes (harmony, shift beats, semitones):", best[:6], flush=True)
+    for tt in plan["tracks"]:
+        if tt.get("guide") or "lead" in tt["id"]:
+            print("  lead track:", json.dumps({k: tt.get(k) for k in ("id", "fx", "group")})[:600], flush=True)
+            for c in tt["clips"][:6]:
+                print("    clip:", json.dumps(c)[:300], flush=True)
+    print("  plan:", json.dumps({k: plan.get(k) for k in ("bpm", "key", "transpose", "tonic", "master_fx")})[:400], flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     return {"rows": rows}
 

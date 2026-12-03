@@ -293,7 +293,8 @@ def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: in
         r = bar_roots(None, notes, sr, bpm, o, nbars, key)
         cands.append((f"from the sung melody, bar on beat {k + 1}", o, bar_chords(r, None, sr, bpm, o, key)))
     tried = []
-    for name, o, ch in cands:
+
+    def score(name, o, ch):
         mus = fxrack.make_chords(ch, "house", sr, bpm, "pad") * 3 + fxrack.make_bass([c % 12 for c in ch], "house", sr, bpm)
         lead = int(round(o * sr))
         x = np.zeros((2, n), dtype=np.float32)
@@ -302,12 +303,26 @@ def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: in
         v = fitmeter._mono(vocal, sr)
         mm = fitmeter._mono(x, sr)
         h, _ = fitmeter.harmony(v, mm[:len(v)], pitch)
-        tried.append({"method": name, "offset": o, "chords": ch, "score": None if not np.isfinite(h) else round(float(h), 3)})
+        tried.append({"method": name, "offset": o, "chords": list(ch), "score": None if not np.isfinite(h) else round(float(h), 3)})
         log(f"  chords {name}: fits {tried[-1]['score']}")
+        return tried[-1]
+
+    for name, o, ch in cands:
+        score(name, o, ch)
+    # a key read a tone off sounds fine on its own and wrong under the voice: try the best readings nudged
+    heard0 = sorted([t for t in tried if t["score"] is not None and not t["method"].startswith("from the sung")],
+                    key=lambda t: -t["score"])[:2]
+    for t in heard0:
+        for st in (-2, -1, 1, 2):
+            score(f"{t['method']}, moved {st:+d} semitones", t["offset"],
+                  [(c % 12 + st) % 12 + (12 if c >= 12 else 0) for c in t["chords"]])
     ok = [t for t in tried if t["score"] is not None]
     # the melody reading is a fallback: one chord droning under a voice always "fits", but it isn't the song
     heard = [t for t in ok if not t["method"].startswith("from the sung")]
     if heard and max(t["score"] for t in heard) >= 0.3:
         ok = heard
     best = max(ok, key=lambda t: t["score"]) if ok else tried[0]
-    return {**best, "tried": [{k: t[k] for k in ("method", "score")} for t in tried]}
+    import re
+    m = re.search(r"moved ([+-]\d+) semitones", best["method"])
+    return {**best, "shift": int(m.group(1)) if m else 0,
+            "tried": [{k: t[k] for k in ("method", "score")} for t in tried]}

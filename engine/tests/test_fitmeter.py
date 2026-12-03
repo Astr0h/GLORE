@@ -62,3 +62,15 @@ def test_choose_chords_keeps_the_reading_that_fits_the_vocal():
     assert pick["method"].startswith("all instruments")
     assert pick["score"] > 0.5 and len(pick["tried"]) >= 3
     assert [c for c in pick["chords"][:4]] == [21, 5, 0, 7]   # Am F C G, read from the instruments
+
+
+def test_choose_chords_fixes_a_key_read_a_tone_off():
+    from glore_engine import songmap
+    import librosa
+    SR, n = s.SR, len(s.voc)
+    v = np.stack([s.voc, s.voc])
+    low = librosa.effects.pitch_shift(s.harm, sr=SR, n_steps=-2).astype(np.float32)   # instruments read 2 low
+    music = {"other": np.stack([low, low]), "drums": np.zeros((2, n), np.float32)}
+    pick = songmap.choose_chords(v, music, SR, s.BPM, 0.0, "G minor", log=lambda m: None)
+    assert pick["shift"] == 2, pick["tried"]
+    assert pick["chords"][:4] == [21, 5, 0, 7]

@@ -282,6 +282,15 @@ def op_pmap(job, root, work, item, p):
     p = {**p, "key": key}
     pick = songmap.choose_chords(dry, stems or None, SR, bpm, offset, key)   # the fit meter decides
     offset = pick["offset"]
+    if pick.get("shift") and key:   # the vocal says the key reading was off: move the key name with it
+        names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+        flats = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"}
+        parts = key.split()
+        r = flats.get(parts[0], parts[0])
+        if r in names:
+            key = " ".join([names[(names.index(r) + pick["shift"]) % 12]] + parts[1:])
+            print(f"key moved {pick['shift']:+d} semitones to {key} (fits the vocal better)", flush=True)
+            p = {**p, "key": key}
     m = songmap.build(dry, SR, bpm, p.get("key"), offset, music=stems or None, chords=pick["chords"])
     m["chords_from"] = {"method": pick["method"], "fit": pick["score"], "tried": pick["tried"]}
     cnt = np.bincount([c % 12 for c in pick["chords"]], minlength=12)

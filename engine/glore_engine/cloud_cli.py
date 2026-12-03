@@ -161,7 +161,7 @@ def _start_or_reuse_inner(mgr: CloudManager, kind: str, hard_cap_s: float, idle_
 
 
 ENGINE_MODULES = ("__init__", "audio_io", "analysis", "separation", "cleanup", "vocal_lock", "chops", "fx", "mixing",
-                  "structure", "session", "fxrack", "songmap", "producer")  # synced to the pod
+                  "structure", "session", "fxrack", "songmap", "producer", "fitmeter")  # synced to the pod
 
 
 def sync_scripts(vol: cloud.Volume) -> None:

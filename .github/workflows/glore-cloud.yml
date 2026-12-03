@@ -54,7 +54,7 @@ jobs:
         run: |
           pip install --quiet "boto3>=1.35" "cryptography>=42" imageio-ffmpeg
           if [ "${{ inputs.command }}" = "link" ]; then pip install --quiet -U "yt-dlp[default]" imageio-ffmpeg; fi
-          if [ "${{ inputs.command }}" = "fit" ]; then
+          if [ "${{ inputs.command }}" = "fit" ] || [ "${{ inputs.command }}" = "fitlab" ]; then
             pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             pip install --quiet "demucs==4.0.1" "librosa>=0.10.2" "pedalboard>=0.9.8" soundfile "numpy>=1.26"
           fi
@@ -74,7 +74,7 @@ jobs:
             extra=(--takes "$RUNNER_TEMP/takes.json" --out "$GITHUB_WORKSPACE/out")
           fi
           if [ "$CMD" = "fetch" ]; then extra=(--out "$GITHUB_WORKSPACE/out"); fi
-          if [ "$CMD" = "fit" ]; then printf '%s' "$TAKES" > "$RUNNER_TEMP/takes.json"; extra=(--takes "$RUNNER_TEMP/takes.json"); fi
+          if [ "$CMD" = "fit" ] || [ "$CMD" = "fitlab" ]; then printf '%s' "$TAKES" > "$RUNNER_TEMP/takes.json"; extra=(--takes "$RUNNER_TEMP/takes.json"); fi
           if [ "$CMD" = "listen" ]; then printf '%s' "$TAKES" > "$RUNNER_TEMP/takes.json"; extra=(--takes "$RUNNER_TEMP/takes.json"); fi
           # ARGS is split on spaces on purpose (flags only, no quoting needed)
           python -m glore_engine.cloud_cli "$CMD" "${extra[@]}" $ARGS | tee "$RUNNER_TEMP/output.txt"

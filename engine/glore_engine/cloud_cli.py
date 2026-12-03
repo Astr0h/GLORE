@@ -661,6 +661,78 @@ def cmd_fit(a) -> dict:
     return {"rows": rows}
 
 
+def cmd_fitlab(a) -> dict:
+    """Which way of reading the chords makes the chord/bass machines agree with the vocal? On this machine (CPU).
+    --takes JSON: {"originals": [library ids], "start": 30, "seconds": 120}"""
+    import numpy as np
+    import librosa
+    from .audio_io import load_stereo, save_wav
+    from .fitmeter import fit
+    from .separation import separate
+    from . import chops, fxrack, songmap
+    from .analysis import analyse
+    spec = json.loads(Path(a.takes).read_text(encoding="utf-8"))
+    vol = manager().volume()
+    lib = {i["id"]: i for i in library_items(vol)}
+    start, secs, sr = float(spec.get("start", 30)), float(spec.get("seconds", 120)), 44100
+    tmp = Path(tempfile.mkdtemp())
+    rows = []
+    for oid in spec["originals"]:
+        it = lib[oid]
+        src = tmp / f"{oid}{Path(it['file']).suffix}"
+        vol.download(it["file"], src)
+        x = load_stereo(src, sr)[:, int(start * sr):int((start + secs) * sr)]
+        save_wav(tmp / f"{oid}.wav", x, sr)
+        st = separate(tmp / f"{oid}.wav", tmp / f"{oid}_st", model_name="htdemucs")
+        L = {k: load_stereo(v, sr) for k, v in st.items()}
+        voc, bass, other, drums = L["vocals"], L["bass"], L["other"], L["drums"]
+        harm = bass + other
+        n = voc.shape[1]
+        y = librosa.resample(drums.mean(0), orig_sr=sr, target_sr=22050)
+        tempo, beats = librosa.beat.beat_track(y=y, sr=22050, units="time")
+        bpm = float(np.atleast_1d(tempo)[0])
+        offset = float(beats[0] % (60.0 / bpm)) if len(beats) else 0.0
+        key = analyse(str(save_wav(tmp / "h.wav", harm, sr) or tmp / "h.wav"), "beat").key
+        bar_s = 240.0 / bpm
+        notes = chops.find_notes(chops._mono(voc, sr))
+
+        def render(chords, per_bar, shift_beats):
+            sbpm = bpm / per_bar                       # a "bar" of the machine = the chord span
+            nb = len(chords)
+            pad = fxrack.make_chords(chords, "house", sr, sbpm, "pad")
+            bs = fxrack.make_bass([c % 12 for c in chords], "house", sr, sbpm)
+            mus = pad * 3 + bs
+            lead = int(round((offset + shift_beats * 60.0 / bpm) * sr))
+            out = np.zeros((2, n), dtype=np.float32)
+            m = min(n - lead, mus.shape[1])
+            out[:, lead:lead + m] = mus[:, :m]
+            return out
+
+        def score(name, music):
+            f = fit(voc, music, sr)
+            rows.append({"song": it["name"], "method": name, "harmony": f["harmony"]})
+            print(f"{f['harmony']!s:>7}  {it['name'][:40]:<40}  {name}", flush=True)
+
+        score("ORIGINAL music (target)", bass + other + drums)
+        nbars = int(np.ceil((n / sr - offset) / bar_s)) + 1
+        roots = songmap.bar_roots(bass, notes, sr, bpm, offset, nbars, key)
+        score(f"shipped: bassline roots + quality (key {key})", render(songmap.bar_chords(roots, other, sr, bpm, offset, key), 1, 0))
+        k = songmap.best_downbeat(harm, sr, bpm, offset)
+        off_k = offset + k * 60.0 / bpm
+        roots_k = songmap.bar_roots(bass, notes, sr, bpm, off_k, nbars, key)
+        score(f"shipped + downbeat fix (bar starts on beat {k + 1})",
+              render(songmap.bar_chords(roots_k, other, sr, bpm, off_k, key), 1, k))
+        for per in (1.0, 0.5):
+            for kk, o in ((0, offset), (k, off_k)):
+                ch = songmap.triads_from_chroma(harm, sr, bpm, o, int(nbars / per), per, bass=bass)
+                score(f"chroma triads per {'bar' if per == 1 else 'half bar'}, start beat {kk + 1}", render(ch, per, kk))
+        vr = songmap.bar_roots(None, notes, sr, bpm, off_k, nbars, key)
+        score("vocal only (no instruments to read), key from music", render(songmap.bar_chords(vr, None, sr, bpm, off_k, key), 1, k))
+    vol.put_bytes(f"glore/fit/lab-{uuid.uuid4().hex[:6]}.json", json.dumps(rows).encode())
+    shutil.rmtree(tmp, ignore_errors=True)
+    return {"rows": rows}
+
+
 def cmd_show(a) -> dict:
     """Print a (text) file from the volume, e.g. a producer plan."""
     raw = manager().volume().get_bytes(a.key)
@@ -1303,6 +1375,8 @@ def main(argv: list[str] | None = None) -> int:
     ls_ = sub.add_parser("listen")
     ls_.add_argument("--takes", required=True)
     ls_.add_argument("--timeout-min", type=float, default=80)
+    fl = sub.add_parser("fitlab")
+    fl.add_argument("--takes", required=True)
     ft = sub.add_parser("fit")
     ft.add_argument("--takes", required=True)
     cl = sub.add_parser("clean")
@@ -1373,7 +1447,7 @@ def main(argv: list[str] | None = None) -> int:
                 "import": cmd_import, "link": cmd_link, "library": cmd_library,
                 "tool": cmd_tool, "queue": cmd_queue, "probe": cmd_probe, "gpus": cmd_gpus,
                 "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean, "listen": cmd_listen,
-                "fit": cmd_fit}[a.cmd](a)
+                "fit": cmd_fit, "fitlab": cmd_fitlab}[a.cmd](a)
         return 0
     except CloudError as e:
         print(f"ERROR: {e}", file=sys.stderr)

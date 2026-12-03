@@ -169,6 +169,61 @@ def bar_chords(roots: list[int], harmony: np.ndarray | None, sr: int, bpm: float
     return [r + (12 if dia.get(r, "m" if chops.parse_key(key)[1] == "minor" else "") == "m" else 0) for r in roots]
 
 
+def best_downbeat(harmony: np.ndarray, sr: int, bpm: float, offset: float) -> int:
+    """Which of the 4 beats is bar 1: the one where the harmony changes at bar lines, not inside bars."""
+    import librosa
+    y = chops._mono(harmony, sr)
+    chroma = librosa.feature.chroma_cqt(y=librosa.effects.harmonic(y, margin=3), sr=chops.ASR, hop_length=512)
+    fps, beat = chops.ASR / 512, 60.0 / bpm
+    nb = int((len(y) / chops.ASR - offset) / beat) - 1
+    vecs = []
+    for i in range(nb):
+        a, e = int((offset + i * beat) * fps), int((offset + (i + 1) * beat) * fps)
+        v = chroma[:, a:e].mean(1)
+        vecs.append(v / (np.linalg.norm(v) + 1e-9))
+    vecs = np.array(vecs)
+    if len(vecs) < 16:
+        return 0
+    change = 1 - (vecs[1:] * vecs[:-1]).sum(1)   # change[i] = between beat i and i+1
+    score = [change[[i for i in range(k - 1, len(change), 4) if i >= 0]].mean() for k in range(4)]
+    return int(np.argmax(score))
+
+
+def triads_from_chroma(harmony: np.ndarray, sr: int, bpm: float, offset: float, n: int, per_bar: float = 1.0,
+                       bass: np.ndarray | None = None) -> list[int]:
+    """The best of the 24 major/minor triads for each stretch (bar or half bar), read from the instruments,
+    root weighted towards the bassline's note. No key involved. Returns root + 12 if minor."""
+    import librosa
+    y = chops._mono(harmony, sr)
+    chroma = librosa.feature.chroma_cqt(y=librosa.effects.harmonic(y, margin=3), sr=chops.ASR, hop_length=512)
+    bchroma = None
+    if bass is not None and float(np.max(np.abs(bass))) > 1e-4:
+        bchroma = librosa.feature.chroma_cqt(y=chops._mono(bass, sr), sr=chops.ASR, hop_length=512)
+    fps, span = chops.ASR / 512, 240.0 / bpm * per_bar
+    out, last = [], 9 + 12
+    for i in range(n):
+        a, e = int((offset + i * span) * fps), int((offset + (i + 1) * span) * fps)
+        if e <= a or a >= chroma.shape[1]:
+            out.append(last)
+            continue
+        c = chroma[:, a:e].mean(1)
+        bc = bchroma[:, a:e].mean(1) if bchroma is not None and a < bchroma.shape[1] else np.zeros(12)
+        if c.max() < 1e-3:
+            out.append(last)
+            continue
+        best, bs = last, -1e9
+        for r in range(12):
+            for minor in (0, 1):
+                tones = (0, 3 if minor else 4, 7)
+                sc = sum(c[(r + t) % 12] for t in tones) - 0.5 * sum(c[(r + t) % 12] for t in range(12) if t not in tones) / 3
+                sc += 0.8 * bc[r] / (bc.max() + 1e-9) if bc.max() > 0 else 0
+                if sc > bs:
+                    best, bs = r + 12 * minor, sc
+        out.append(best)
+        last = best
+    return out
+
+
 def plan_roots(plan: dict, roots: list[int], default_cycle: list[int] | None = None) -> list[int]:
     """Roots for every OUTPUT bar: wherever the lead vocal plays, the root from its source bar; elsewhere,
     the chorus's own chord cycle keeps going."""

@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import random
 import os
 import sys
@@ -592,6 +593,72 @@ def cmd_listen(a) -> dict:
         for d in r.get("described") or []:
             print("  heard:", str(d).replace("\n", " ")[:900])
     return res
+
+
+def cmd_fit(a) -> dict:
+    """Fit meter on real audio, on this machine (CPU). --takes JSON: {"items": [{"match", "group"}],
+    "originals": ["library id", ...] (also scored when broken on purpose), "start": 30, "seconds": 120}"""
+    import numpy as np
+    import pedalboard as pb
+    from .audio_io import load_stereo
+    from .fitmeter import fit
+    from .separation import separate
+    spec = json.loads(Path(a.takes).read_text(encoding="utf-8"))
+    vol = manager().volume()
+    takes = [k for k in vol.list_keys("outputs/") if k.endswith(".mp3") and "(beat)" not in k]
+    lib = {i["id"]: i for i in library_items(vol)}
+    start, secs, sr = float(spec.get("start", 30)), float(spec.get("seconds", 120)), 44100
+    tmp = Path(tempfile.mkdtemp())
+
+    def split(key, name):
+        src = tmp / f"{name}{Path(key).suffix}"
+        vol.download(key, src)
+        x = load_stereo(src, sr)
+        x = x[:, int(start * sr):int((start + secs) * sr)]
+        from .audio_io import save_wav
+        clip = tmp / f"{name}.wav"
+        save_wav(clip, x, sr)
+        st = separate(clip, tmp / f"{name}_stems", model_name="htdemucs")
+        voc = load_stereo(st["vocals"], sr)
+        mus = sum(load_stereo(st[k], sr) for k in ("drums", "bass", "other") if k in st)
+        return voc, mus
+
+    rows = []
+
+    def score(name, group, v, m):
+        f = fit(v, m, sr)
+        rows.append({"name": name, "group": group, **f})
+        print(f"{f['score']!s:>5}  harmony {f['harmony']!s:>6}  rhythm {f['rhythm']!s:>6}  answer {f['answer']!s:>6}  "
+              f"tempo {f['music_tempo']:>6}  [{group}] {name}", flush=True)
+
+    originals = {}
+    for oid in spec.get("originals", []):
+        it = lib[oid]
+        v, m = split(it["file"], oid)
+        originals[it["name"]] = (v, m)
+        score(it["name"], "original", v, m)
+        n = min(v.shape[1], m.shape[1])
+        score(it["name"] + " / music +1 semitone", "broken",
+              v, pb.time_stretch(np.ascontiguousarray(m[:, :n]), sr, 1.0, pitch_shift_in_semitones=1.0)[:, :n])
+        tempo = rows[-2]["music_tempo"] or 120
+        sh = int(60.0 / tempo / 3 * sr)
+        score(it["name"] + " / vocal 1/3 beat late", "broken", np.pad(v, ((0, 0), (sh, 0)))[:, :n], m[:, :n])
+    names = list(originals)
+    for i, nm in enumerate(names[:2]):
+        if len(names) > 1:
+            other = names[1 - i]
+            score(f"{nm} vocal / {other} music", "broken", originals[nm][0], originals[other][1])
+    for it in spec.get("items", []):
+        m_ = it["match"]
+        key = next((k for k in takes if Path(k).stem == m_), None) or next((k for k in takes if m_.lower() in Path(k).stem.lower()), None)
+        if not key:
+            print(f"  not found: {m_}")
+            continue
+        v, m = split(key, uuid.uuid4().hex[:6])
+        score(Path(key).stem, it.get("group", "take"), v, m)
+    vol.put_bytes(f"glore/fit/{uuid.uuid4().hex[:8]}.json", json.dumps(rows).encode())
+    shutil.rmtree(tmp, ignore_errors=True)
+    return {"rows": rows}
 
 
 def cmd_show(a) -> dict:
@@ -1227,6 +1294,8 @@ def main(argv: list[str] | None = None) -> int:
     ls_ = sub.add_parser("listen")
     ls_.add_argument("--takes", required=True)
     ls_.add_argument("--timeout-min", type=float, default=80)
+    ft = sub.add_parser("fit")
+    ft.add_argument("--takes", required=True)
     cl = sub.add_parser("clean")
     cl.add_argument("--cache", action="store_true", help="also the package download cache (.cache/uv)")
     sh = sub.add_parser("show")
@@ -1293,7 +1362,8 @@ def main(argv: list[str] | None = None) -> int:
          "loras": cmd_loras, "stop": cmd_stop, "check": cmd_check, "du": cmd_du, "publish-state": cmd_publish_state, "grow": cmd_grow, "log": cmd_log, "song": cmd_song,
                 "import": cmd_import, "link": cmd_link, "library": cmd_library,
                 "tool": cmd_tool, "queue": cmd_queue, "probe": cmd_probe, "gpus": cmd_gpus,
-                "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean, "listen": cmd_listen}[a.cmd](a)
+                "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean, "listen": cmd_listen,
+                "fit": cmd_fit}[a.cmd](a)
         return 0
     except CloudError as e:
         print(f"ERROR: {e}", file=sys.stderr)

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "status | check | du | grow | train | generate | song | produce | import | link | library | tool | fetch | loras | log | stop  (every run also refreshes GLORE Web)"
+        description: "status | check | du | grow | train | generate | song | produce | listen | import | link | library | tool | fetch | loras | log | stop  (every run also refreshes GLORE Web)"
         required: true
         default: status
       args:
@@ -70,6 +70,7 @@ jobs:
             extra=(--takes "$RUNNER_TEMP/takes.json" --out "$GITHUB_WORKSPACE/out")
           fi
           if [ "$CMD" = "fetch" ]; then extra=(--out "$GITHUB_WORKSPACE/out"); fi
+          if [ "$CMD" = "listen" ]; then printf '%s' "$TAKES" > "$RUNNER_TEMP/takes.json"; extra=(--takes "$RUNNER_TEMP/takes.json"); fi
           # ARGS is split on spaces on purpose (flags only, no quoting needed)
           python -m glore_engine.cloud_cli "$CMD" "${extra[@]}" $ARGS | tee "$RUNNER_TEMP/output.txt"
       - name: Refresh GLORE Web

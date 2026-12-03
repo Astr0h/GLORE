@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import os
 import sys
 import tempfile
@@ -164,7 +165,7 @@ ENGINE_MODULES = ("__init__", "audio_io", "analysis", "separation", "cleanup", "
 
 def sync_scripts(vol: cloud.Volume) -> None:
     pod_dir = Path(glore_pod.__file__).parent
-    for name in ("glore_pod.py", "glore_label.py", "glore_generate.py", "glore_song.py", "glore_tools.py",
+    for name in ("glore_pod.py", "glore_label.py", "glore_generate.py", "glore_song.py", "glore_tools.py", "glore_listen.py",
                  "pod_start.sh"):
         vol.put_bytes(f"glore/{name}", (pod_dir / name).read_bytes().replace(b"\r\n", b"\n"))
     for mod in ENGINE_MODULES:  # GLORE's own audio code, for glore_tools.py
@@ -552,6 +553,44 @@ def clean_scratch(vol: cloud.Volume, cache: bool = False, report=print) -> dict:
 def cmd_clean(a) -> dict:
     res = clean_scratch(manager().volume(), cache=a.cache)
     print(json.dumps(res))
+    return res
+
+
+def cmd_listen(a) -> dict:
+    """GLORE's ears on chosen tracks. --takes JSON: {"items": [{"match": "part of a take or library name",
+    "group": "good|bad|original|..."}], "fred_tests": 4, "fred_refs": 16}"""
+    spec = json.loads(Path(a.takes).read_text(encoding="utf-8"))
+    mgr = manager()
+    settle_ledger(mgr)
+    vol = mgr.volume()
+    takes = [k for k in vol.list_keys("outputs/") if k.endswith(".mp3") and "(beat)" not in k]
+    lib = {i["id"]: i for i in library_items(vol)}
+    items = []
+    for it in spec.get("items", []):
+        m = it["match"]
+        key = lib[m]["file"] if m in lib else next((k for k in takes if Path(k).stem == m), None) \
+            or next((k for k in takes if m.lower() in Path(k).stem.lower()), None)
+        if not key:
+            print(f"  not found: {m}")
+            continue
+        items.append({"name": lib[m]["name"] if m in lib else Path(key).stem, "key": key, "group": it.get("group", "?")})
+    fred = sorted(k for k in vol.list_keys("datasets/house/") if k.endswith("_full.flac"))
+    random.Random(7).shuffle(fred)
+    nt, nr = int(spec.get("fred_tests", 4)), int(spec.get("fred_refs", 16))
+    items += [{"name": f"Fred training track {i + 1}", "key": k, "group": "fred (good)"} for i, k in enumerate(fred[:nt])]
+    refs = fred[nt:nt + nr]
+    sync_scripts(vol)
+    jid = uuid.uuid4().hex[:10]
+    _queue(vol, mgr, {"id": jid, "mode": "listen", "items": items, "references": refs}, hard_cap_s=5400)
+    print(f"  listening to {len(items)} tracks (job {jid})", flush=True)
+    res = _done(vol, jid, a.timeout_min, "Listening")
+    vol.put_bytes(f"glore/listen/{jid}.json", json.dumps(res).encode())
+    for name, r in res.get("results", {}).items():
+        print(f"\n=== {name}  [{r.get('group')}]")
+        print("  aesthetics:", json.dumps(r.get("aesthetics")))
+        print("  clap:", json.dumps(r.get("clap")))
+        for d in r.get("described") or []:
+            print("  heard:", str(d).replace("\n", " ")[:900])
     return res
 
 
@@ -1185,6 +1224,9 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--key")
     pr.add_argument("--days", type=float, default=7)
     sub.add_parser("gpus")
+    ls_ = sub.add_parser("listen")
+    ls_.add_argument("--takes", required=True)
+    ls_.add_argument("--timeout-min", type=float, default=80)
     cl = sub.add_parser("clean")
     cl.add_argument("--cache", action="store_true", help="also the package download cache (.cache/uv)")
     sh = sub.add_parser("show")
@@ -1251,7 +1293,7 @@ def main(argv: list[str] | None = None) -> int:
          "loras": cmd_loras, "stop": cmd_stop, "check": cmd_check, "du": cmd_du, "publish-state": cmd_publish_state, "grow": cmd_grow, "log": cmd_log, "song": cmd_song,
                 "import": cmd_import, "link": cmd_link, "library": cmd_library,
                 "tool": cmd_tool, "queue": cmd_queue, "probe": cmd_probe, "gpus": cmd_gpus,
-                "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean}[a.cmd](a)
+                "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean, "listen": cmd_listen}[a.cmd](a)
         return 0
     except CloudError as e:
         print(f"ERROR: {e}", file=sys.stderr)

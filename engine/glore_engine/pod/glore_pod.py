@@ -742,6 +742,47 @@ def run_produce_job(job: dict, root: Path, ace: Ace, log, status: Status) -> dic
             "replaces": job.get("replaces"), "kind": job.get("kind", "vocal")}
 
 
+def run_listen_job(job: dict, root: Path, ace: Ace, log, status: Status) -> dict:
+    """job: {id, items: [{name, key, group}], references: [keys]}. GLORE's ears, in their own venv on the
+    pod's own disk (so they can't disturb ACE's packages or fill the volume)."""
+    status.update(phase="setup", progress=0.05, message="Setting up the listeners (first time: a few minutes)")
+    venv = Path("/root/listen-venv")
+    py = venv / "bin" / "python"
+    env = {**ace.env, "HF_HOME": "/root/hf", "UV_CACHE_DIR": "/root/uv-cache"}
+    if not py.exists():
+        run([*ace.uv, "venv", "--python", "3.11", str(venv)], None, env, log)
+        code, _ = run([*ace.uv, "pip", "install", "--python", str(py), "torch", "torchaudio", "transformers>=4.45",
+                       "accelerate", "librosa", "soundfile", "audiobox_aesthetics"], None, env, log)
+        if code:
+            raise RuntimeError("installing the listeners failed (see log)")
+    work = Path("/root/listen-work") / job["id"]
+    work.mkdir(parents=True, exist_ok=True)
+
+    def wav(key, name):
+        out = work / f"{name}.wav"
+        subprocess.run([*FFMPEG, "-y", "-v", "error", "-i", str(root / key), "-ac", "2", "-ar", "44100", str(out)], check=True)
+        return str(out)
+    status.update(phase="working", progress=0.2, message=f"Listening to {len(job['items'])} tracks")
+    items = [{"name": it["name"], "group": it["group"], "path": wav(it["key"], f"i{n}")} for n, it in enumerate(job["items"])]
+    refs = [wav(k, f"r{n}") for n, k in enumerate(job["references"])]
+    jf = work / "job.json"
+    jf.write_text(json.dumps({"items": items, "references": refs, "work": str(work)}), encoding="utf-8")
+    found: dict = {}
+
+    def on_line(line):
+        if line.startswith("GLORE_RESULT "):
+            found.update(json.loads(line[len("GLORE_RESULT "):]))
+        elif line.startswith("GLORE_ERROR "):
+            found["_error"] = json.loads(line[len("GLORE_ERROR "):]).get("error")
+        elif line.startswith(("described ", "clap done", "aesthetics done")):
+            status.update(message=line.strip())
+    code, _ = run([str(py), str(Path(__file__).with_name("glore_listen.py")), str(jf)], None, env, log, on_line=on_line)
+    shutil.rmtree(work, ignore_errors=True)
+    if code or "_error" in found or not found:
+        raise RuntimeError(found.get("_error") or "the listeners failed (see log)")
+    return found
+
+
 def next_job(queue: Path) -> Path | None:
     jobs = sorted(queue.glob("*.json"), key=lambda p: p.stat().st_mtime)
     return jobs[0] if jobs else None
@@ -831,6 +872,8 @@ def process_job(path: Path, root: Path, ace: Ace, state: dict) -> dict | None:
                 result = run_generate_job(job, root, ace, log, status)
             elif job["mode"] == "song":
                 result = run_song_job(job, root, ace, log, status)
+            elif job["mode"] == "listen":
+                result = run_listen_job(job, root, ace, log, status)
             elif job["mode"] in ("produce", "produce_map"):
                 result = run_produce_job(job, root, ace, log, status)
             elif job["mode"] == "tool":

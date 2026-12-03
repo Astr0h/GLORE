@@ -280,7 +280,12 @@ def op_pmap(job, root, work, item, p):
         except Exception as e:
             print(f"key from the music failed ({e}); keeping {key}", flush=True)
     p = {**p, "key": key}
-    m = songmap.build(dry, SR, bpm, p.get("key"), offset, music=stems or None)
+    pick = songmap.choose_chords(dry, stems or None, SR, bpm, offset, key)   # the fit meter decides
+    offset = pick["offset"]
+    m = songmap.build(dry, SR, bpm, p.get("key"), offset, music=stems or None, chords=pick["chords"])
+    m["chords_from"] = {"method": pick["method"], "fit": pick["score"], "tried": pick["tried"]}
+    cnt = np.bincount([c % 12 for c in pick["chords"]], minlength=12)
+    tonic = int(np.argmax(cnt))      # the root the song sits on most
     save(d / "vocal.wav", dry)
     bars = {"vocal": m["bars"]}
     from glore_engine import chops as _chops
@@ -305,7 +310,7 @@ def op_pmap(job, root, work, item, p):
         bars[f"orig.{k}"] = m["bars"]
     meta = {"bpm": bpm, "key": p.get("key"), "offset": offset, "source_bars": bars, "roots": m["roots"],
             "root_cycle": m["root_cycle"], "chords": m.pop("_chords"), "chord_cycle": m.pop("_chord_cycle"),
-            "motif": motif if chop_note else None, "chop_note": chop_note}
+            "motif": motif if chop_note else None, "chop_note": chop_note, "tonic": tonic}
     (d / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (d / "songmap.json").write_text(json.dumps(m), encoding="utf-8")
     return {"songmap": m, "source_bars": bars, "sid": p["sid"]}
@@ -332,7 +337,8 @@ def _psources(d: Path, plan: dict, work: Path) -> dict:
     from glore_engine import fxrack
     tr0 = int(round(float(plan.get("transpose") or 0)))
     cyc = meta.get("root_cycle") or meta.get("roots") or []
-    plan["tonic"] = (int(cyc[0]) + tr0) % 12 if cyc else None      # tunes the kick and the transition sounds
+    tonic0 = meta.get("tonic", cyc[0] if cyc else None)
+    plan["tonic"] = (int(tonic0) + tr0) % 12 if tonic0 is not None else None   # tunes the kick and the transitions
     kit = fxrack.make_kit(plan.get("style") or "house", int(plan["bars"]) + 1, SR, bpm, root=plan["tonic"])
     for part, x in kit.items():
         out[f"kit.{part}"] = Source(x, 0.0)

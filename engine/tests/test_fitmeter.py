@@ -48,3 +48,17 @@ def test_chop_riff_snaps_to_the_chords_and_synths_are_tuned():
     spec = np.abs(np.fft.rfft(s.mean(0)[int(1.5 * sr):]))
     f = np.fft.rfftfreq(len(s.mean(0)[int(1.5 * sr):]), 1 / sr)[np.argmax(spec)]
     assert round(librosa.hz_to_midi(f)) % 12 == 7
+
+
+def test_choose_chords_keeps_the_reading_that_fits_the_vocal():
+    from glore_engine import songmap
+    SR, n = s.SR, len(s.voc)
+    v = np.stack([s.voc, s.voc])
+    rng = np.random.default_rng(3)
+    bad_bass = (rng.standard_normal(n) * 0.05).astype(np.float32)   # a song with no real bassline
+    music = {"other": np.stack([s.harm, s.harm]), "bass": np.stack([bad_bass, bad_bass]),
+             "drums": np.zeros((2, n), np.float32)}
+    pick = songmap.choose_chords(v, music, SR, s.BPM, 0.0, "A minor", log=lambda m: None)
+    assert pick["method"].startswith("all instruments")
+    assert pick["score"] > 0.5 and len(pick["tried"]) >= 3
+    assert [c for c in pick["chords"][:4]] == [21, 5, 0, 7]   # Am F C G, read from the instruments

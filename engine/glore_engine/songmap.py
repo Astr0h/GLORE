@@ -37,7 +37,7 @@ def _sections(act: np.ndarray, regions: list[tuple[int, int]], energy: np.ndarra
 
 
 def build(vocal: np.ndarray, sr: int, bpm: float, key: str | None, offset: float = 0.0,
-          music: dict[str, np.ndarray] | None = None, max_phrases: int = 70) -> dict:
+          music: dict[str, np.ndarray] | None = None, max_phrases: int = 70, chords: list[int] | None = None) -> dict:
     import librosa
     bar_s = 240.0 / bpm
     beat = 60.0 / bpm
@@ -91,10 +91,14 @@ def build(vocal: np.ndarray, sr: int, bpm: float, key: str | None, offset: float
          "held_notes": [{"bar": to_bar(n.start), "bars": round((n.end - n.start) / bar_s, 3), "midi": int(round(n.midi)),
                          "chorus": n.in_chorus} for n in sorted(best, key=lambda n: n.start)],
          "sung_notes": sorted({int(round(n.midi)) % 12 for n in notes})}
-    roots = bar_roots(music.get("bass") if music else None, notes, sr, bpm, offset, n_bars, key)
     first_chorus = regions[0][0] if regions else 0
-    harm = sum(v for k, v in music.items() if k not in ("drums", "bass")) if music else None
-    chords_pb = bar_chords(roots, harm, sr, bpm, offset, key)
+    if chords is not None:   # chosen beforehand (choose_chords: whichever reading fits the vocal best)
+        chords_pb = (list(chords) + [chords[-1]] * n_bars)[:n_bars] if chords else [9 + 12] * n_bars
+        roots = [c % 12 for c in chords_pb]
+    else:
+        roots = bar_roots(music.get("bass") if music else None, notes, sr, bpm, offset, n_bars, key)
+        harm = sum(v for k, v in music.items() if k not in ("drums", "bass")) if music else None
+        chords_pb = bar_chords(roots, harm, sr, bpm, offset, key)
     m["roots"] = roots
     m["root_cycle"] = roots[first_chorus:first_chorus + 4] or roots[:4]
     m["chords_per_bar"] = [chops.NOTES[c % 12] + ("m" if c >= 12 else "") for c in chords_pb]
@@ -255,3 +259,55 @@ def riff_loop(vocal: np.ndarray, sr: int, bpm: float, key: str | None, offset: f
     start = off + (n_bars + (n_bars % 2) + 2) * bar      # an even bar, clear of the vocal's tail
     loop = layer[:, start:start + bars * bar]
     return loop.astype(np.float32) if float(np.max(np.abs(loop))) > 1e-4 else None
+
+
+def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: int, bpm: float, offset: float,
+                  key: str | None, log=print) -> dict:
+    """Read the chords several ways and keep the reading whose bass + pad agree best with the vocal
+    (the fit meter decides, not a rule). Returns {offset, chords, method, score, tried}."""
+    from . import fitmeter, fxrack
+    beat = 60.0 / bpm
+    n = vocal.shape[1]
+    nbars = int(np.ceil((n / sr - offset) / (4 * beat))) + 2
+    pitch = fitmeter.sung_pitch(fitmeter._mono(vocal, sr))
+    notes = chops.find_notes(chops._mono(vocal, sr))
+    cands = []
+    ks = [0]
+    if music:
+        harm = sum(v for k, v in music.items() if k != "drums")
+        try:
+            kb = best_downbeat(harm, sr, bpm, offset)
+            ks = sorted({0, kb})
+        except Exception:
+            pass
+        for k in ks:
+            o = offset + k * beat
+            if "bass" in music:
+                r = bar_roots(music["bass"], notes, sr, bpm, o, nbars, key)
+                other = sum(v for kk, v in music.items() if kk not in ("drums", "bass"))
+                cands.append((f"bassline, bar on beat {k + 1}", o, bar_chords(r, other, sr, bpm, o, key)))
+            cands.append((f"all instruments, bar on beat {k + 1}", o,
+                          triads_from_chroma(harm, sr, bpm, o, nbars, 1.0, bass=music.get("bass"))))
+    for k in ks:
+        o = offset + k * beat
+        r = bar_roots(None, notes, sr, bpm, o, nbars, key)
+        cands.append((f"from the sung melody, bar on beat {k + 1}", o, bar_chords(r, None, sr, bpm, o, key)))
+    tried = []
+    for name, o, ch in cands:
+        mus = fxrack.make_chords(ch, "house", sr, bpm, "pad") * 3 + fxrack.make_bass([c % 12 for c in ch], "house", sr, bpm)
+        lead = int(round(o * sr))
+        x = np.zeros((2, n), dtype=np.float32)
+        m = min(n - lead, mus.shape[1])
+        x[:, lead:lead + m] = mus[:, :m]
+        v = fitmeter._mono(vocal, sr)
+        mm = fitmeter._mono(x, sr)
+        h, _ = fitmeter.harmony(v, mm[:len(v)], pitch)
+        tried.append({"method": name, "offset": o, "chords": ch, "score": None if not np.isfinite(h) else round(float(h), 3)})
+        log(f"  chords {name}: fits {tried[-1]['score']}")
+    ok = [t for t in tried if t["score"] is not None]
+    # the melody reading is a fallback: one chord droning under a voice always "fits", but it isn't the song
+    heard = [t for t in ok if not t["method"].startswith("from the sung")]
+    if heard and max(t["score"] for t in heard) >= 0.3:
+        ok = heard
+    best = max(ok, key=lambda t: t["score"]) if ok else tried[0]
+    return {**best, "tried": [{k: t[k] for k in ("method", "score")} for t in tried]}

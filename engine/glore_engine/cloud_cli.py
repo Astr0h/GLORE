@@ -733,6 +733,48 @@ def cmd_fitlab(a) -> dict:
     return {"rows": rows}
 
 
+def cmd_fitstems(a) -> dict:
+    """Score a take's lead vocal against each of its own tracks (from its stems ZIP): which part clashes?"""
+    import zipfile
+    import numpy as np
+    from .audio_io import load_stereo
+    from .fitmeter import fit
+    vol = manager().volume()
+    zips = [k for k in vol.list_keys("outputs/") if k.endswith("(stems).zip") and a.match.lower() in k.lower()]
+    if not zips:
+        raise CloudError(f"no stems ZIP matching {a.match}")
+    tmp = Path(tempfile.mkdtemp())
+    z = tmp / "s.zip"
+    vol.download(zips[0], z)
+    zf = zipfile.ZipFile(z)
+    plan = json.loads(next(zf.read(n) for n in zf.namelist() if n.endswith("plan.json")))
+    groups = {t["id"]: (t["group"], t.get("role", "")) for t in plan["tracks"]}
+    sr = 44100
+    tracks = {}
+    for n in zf.namelist():
+        if n.endswith(".wav") and not n.endswith("master.wav"):
+            tid = n.rsplit(" - ", 1)[-1][:-4]
+            zf.extract(n, tmp)
+            tracks[tid] = load_stereo(tmp / n, sr)
+    lead = sum(x for t, x in tracks.items() if groups.get(t, ("",))[0] == "vocal" and t in [i for i, g in groups.items() if g[0] == "vocal"]
+               and next((tt for tt in plan["tracks"] if tt["id"] == t), {}).get("guide"))
+    print(f"take {zips[0]}  bpm {plan['bpm']}  transpose {plan.get('transpose')}  key {plan.get('key')}", flush=True)
+    rows = []
+    for t, x in tracks.items():
+        g = groups.get(t, ("fx", ""))
+        if next((tt for tt in plan["tracks"] if tt["id"] == t), {}).get("guide") or float(np.sqrt(np.mean(x ** 2))) < 1e-4:
+            continue
+        f = fit(lead, x, sr)
+        srcs = sorted({c["src"] for tt in plan["tracks"] if tt["id"] == t for c in tt["clips"]})
+        rows.append({"track": t, "group": g[0], "harmony": f["harmony"], "sources": srcs})
+        print(f"{f['harmony']!s:>7}  {t:<16} {g[0]:<7} {', '.join(srcs)[:90]}", flush=True)
+    allm = sum(x for t, x in tracks.items() if not next((tt for tt in plan["tracks"] if tt["id"] == t), {}).get("guide"))
+    f = fit(lead, allm, sr)
+    print(f"{f['harmony']!s:>7}  EVERYTHING BUT THE LEAD   worst moments: {f['worst_moments']}", flush=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return {"rows": rows}
+
+
 def cmd_show(a) -> dict:
     """Print a (text) file from the volume, e.g. a producer plan."""
     raw = manager().volume().get_bytes(a.key)
@@ -1375,6 +1417,8 @@ def main(argv: list[str] | None = None) -> int:
     ls_ = sub.add_parser("listen")
     ls_.add_argument("--takes", required=True)
     ls_.add_argument("--timeout-min", type=float, default=80)
+    fs = sub.add_parser("fitstems")
+    fs.add_argument("--match", required=True)
     fl = sub.add_parser("fitlab")
     fl.add_argument("--takes", required=True)
     ft = sub.add_parser("fit")
@@ -1447,7 +1491,7 @@ def main(argv: list[str] | None = None) -> int:
                 "import": cmd_import, "link": cmd_link, "library": cmd_library,
                 "tool": cmd_tool, "queue": cmd_queue, "probe": cmd_probe, "gpus": cmd_gpus,
                 "produce": cmd_produce, "show": cmd_show, "clean": cmd_clean, "listen": cmd_listen,
-                "fit": cmd_fit, "fitlab": cmd_fitlab}[a.cmd](a)
+                "fit": cmd_fit, "fitlab": cmd_fitlab, "fitstems": cmd_fitstems}[a.cmd](a)
         return 0
     except CloudError as e:
         print(f"ERROR: {e}", file=sys.stderr)

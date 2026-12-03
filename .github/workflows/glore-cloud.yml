@@ -54,7 +54,7 @@ jobs:
         run: |
           pip install --quiet "boto3>=1.35" "cryptography>=42" imageio-ffmpeg
           if [ "${{ inputs.command }}" = "link" ]; then pip install --quiet -U "yt-dlp[default]" imageio-ffmpeg; fi
-          if [ "${{ inputs.command }}" = "fit" ] || [ "${{ inputs.command }}" = "fitlab" ]; then
+          if [ "${{ inputs.command }}" = "fit" ] || [ "${{ inputs.command }}" = "fitlab" ] || [ "${{ inputs.command }}" = "fitstems" ]; then
             pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             pip install --quiet "demucs==4.0.1" "librosa>=0.10.2" "pedalboard>=0.9.8" soundfile "numpy>=1.26"
           fi

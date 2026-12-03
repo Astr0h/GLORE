@@ -47,22 +47,27 @@ def harmony(v: np.ndarray, m: np.ndarray) -> tuple[float, np.ndarray]:
 
 
 def rhythm(v: np.ndarray, m: np.ndarray) -> tuple[float, float]:
-    """How tightly the sung syllables sit on the music's 16th grid (0 = random, 1 = all on it)."""
+    """Do the syllables land where the music puts its own accents? Both are placed on the music's 16th grid
+    and compared by phase, so it doesn't matter whether the beat finder locked on the beat or the offbeat.
+    1 = the vocal sits exactly in the music's pocket, 0 = no relation, below 0 = against it."""
     import librosa
     tempo, beats = librosa.beat.beat_track(y=m, sr=SR, hop_length=HOP, units="time")
     tempo = float(np.atleast_1d(tempo)[0])
     if len(beats) < 8 or tempo <= 0:
         return float("nan"), tempo
-    ons = librosa.onset.onset_detect(y=v, sr=SR, hop_length=HOP, units="time", backtrack=False)
-    ons = ons[(ons > beats[0]) & (ons < beats[-1])]
-    if len(ons) < 10:
+
+    def phase_vec(times):
+        times = times[(times > beats[0]) & (times < beats[-1])]
+        if len(times) < 10:
+            return None
+        j = np.clip(np.searchsorted(beats, times) - 1, 0, len(beats) - 2)
+        ph = (times - beats[j]) / (beats[j + 1] - beats[j])
+        return np.mean(np.exp(2j * np.pi * 4 * ph))
+    pv = phase_vec(librosa.onset.onset_detect(y=v, sr=SR, hop_length=HOP, units="time"))
+    pm = phase_vec(librosa.onset.onset_detect(y=m, sr=SR, hop_length=HOP, units="time"))
+    if pv is None or pm is None or abs(pm) < 1e-6:
         return float("nan"), tempo
-    j = np.searchsorted(beats, ons) - 1
-    j = np.clip(j, 0, len(beats) - 2)
-    phase = (ons - beats[j]) / (beats[j + 1] - beats[j])        # 0..1 within the music's own beat
-    # ON the 16ths (phase 0), not merely evenly spaced: the real part, so a constant offset counts against it
-    lock = float(np.mean(np.cos(2 * np.pi * 4 * phase)))
-    return lock, tempo
+    return float(abs(pv) * np.cos(np.angle(pv) - np.angle(pm))), tempo
 
 
 def answer(v: np.ndarray, m: np.ndarray, tempo: float) -> float:

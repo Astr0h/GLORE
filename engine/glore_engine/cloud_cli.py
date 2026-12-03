@@ -788,6 +788,15 @@ def cmd_fitstems(a) -> dict:
             best.append((round(float(h), 3), k, st))
     best.sort(reverse=True)
     print("  best fixes (harmony, shift beats, semitones):", best[:6], flush=True)
+    for t, x in tracks.items():
+        if next((tt for tt in plan["tracks"] if tt["id"] == t), {}).get("guide") or float(np.sqrt(np.mean(x ** 2))) < 1e-4:
+            continue
+        xm = _mono(x, sr)[:len(v)]
+        row = []
+        for st in (-2, -1, 0, 1, 2):
+            y = xm if st == 0 else librosa.effects.pitch_shift(xm, sr=sr, n_steps=st)
+            row.append(round(float(harmony(v, y, pv)[0]), 2))
+        print(f"  {t:<12} moved -2..+2: {row}   level {20*np.log10(np.sqrt(np.mean(x**2))+1e-9):.1f} dB", flush=True)
     for tt in plan["tracks"]:
         if tt.get("guide") or "lead" in tt["id"]:
             print("  lead track:", json.dumps({k: tt.get(k) for k in ("id", "fx", "group")})[:600], flush=True)

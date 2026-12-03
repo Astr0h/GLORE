@@ -47,7 +47,12 @@ def windows(y, sr, n=3, length=30.0):
 def aesthetics(items, log):
     from audiobox_aesthetics.infer import initialize_predictor
     pred = initialize_predictor()
-    out = pred.forward([{"path": it["path"]} for it in items])
+    import torch
+    batch = []
+    for it in items:  # hand it the audio itself, not a path (no torchaudio file loading involved)
+        y = load(it["path"], 48000)
+        batch.append({"path": torch.from_numpy(np.stack([y, y])), "sample_rate": 48000})
+    out = pred.forward(batch)
     log(f"aesthetics done ({len(out)})")
     return [{k: round(float(v), 2) for k, v in o.items()} for o in out]
 
@@ -62,7 +67,10 @@ def clap(items, refs, log):
     def emb(path):
         vs = []
         for w in windows(load(path, 48000), 48000, n=4, length=10.0):
-            x = proc(audios=[w], sampling_rate=48000, return_tensors="pt").to(dev)
+            try:
+                x = proc(audio=[w], sampling_rate=48000, return_tensors="pt").to(dev)
+            except TypeError:
+                x = proc(audios=[w], sampling_rate=48000, return_tensors="pt").to(dev)
             with torch.no_grad():
                 v = m.get_audio_features(**x)[0]
             vs.append(torch.nn.functional.normalize(v, dim=-1).cpu().numpy())
@@ -100,7 +108,10 @@ def describe(items, log):
         for k, w in enumerate(windows(y, sr, n=2)):
             conv = [{"role": "user", "content": [{"type": "audio", "audio_url": "clip"}, {"type": "text", "text": PROMPT}]}]
             text = proc.apply_chat_template(conv, add_generation_prompt=True, tokenize=False)
-            x = proc(text=text, audio=[w], sampling_rate=sr, return_tensors="pt", padding=True).to("cuda")
+            try:
+                x = proc(text=text, audio=[w], sampling_rate=sr, return_tensors="pt", padding=True).to("cuda")
+            except TypeError:
+                x = proc(text=text, audios=[w], sampling_rate=sr, return_tensors="pt", padding=True).to("cuda")
             with torch.no_grad():
                 g = m.generate(**x, max_new_tokens=220, do_sample=False)
             notes.append(proc.batch_decode(g[:, x.input_ids.shape[1]:], skip_special_tokens=True)[0].strip())

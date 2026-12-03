@@ -749,12 +749,19 @@ def run_listen_job(job: dict, root: Path, ace: Ace, log, status: Status) -> dict
     venv = Path("/root/listen-venv")
     py = venv / "bin" / "python"
     env = {**ace.env, "HF_HOME": "/root/hf", "UV_CACHE_DIR": "/root/uv-cache"}
-    if not py.exists():
+    marker = venv / ".glore-v2"
+    if not marker.exists():
+        shutil.rmtree(venv, ignore_errors=True)
         run([*ace.uv, "venv", "--python", "3.11", str(venv)], None, env, log)
-        code, _ = run([*ace.uv, "pip", "install", "--python", str(py), "torch", "torchaudio", "transformers>=4.45",
-                       "accelerate", "librosa", "soundfile", "audiobox_aesthetics"], None, env, log)
+        # torch 2.6: newer torchaudio needs torchcodec to read files
+        code, _ = run([*ace.uv, "pip", "install", "--python", str(py), "torch==2.6.0", "torchaudio==2.6.0",
+                       "transformers>=4.50,<5", "accelerate", "librosa", "soundfile", "audiobox_aesthetics"], None, env, log)
         if code:
             raise RuntimeError("installing the listeners failed (see log)")
+        marker.write_text("ok")
+    shutil.rmtree("/root/uv-cache", ignore_errors=True)   # the pod's disk is small: room for the 16 GB model
+    for old_hf in ("/root/hf/xet", "/root/hf/hub/.locks"):
+        shutil.rmtree(old_hf, ignore_errors=True)
     work = Path("/root/listen-work") / job["id"]
     work.mkdir(parents=True, exist_ok=True)
 

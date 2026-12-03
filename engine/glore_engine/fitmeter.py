@@ -25,10 +25,15 @@ def _mono(x: np.ndarray, sr: int) -> np.ndarray:
     return librosa.resample(m, orig_sr=sr, target_sr=SR) if sr != SR else m
 
 
-def harmony(v: np.ndarray, m: np.ndarray) -> tuple[float, np.ndarray]:
+def sung_pitch(v: np.ndarray):
+    import librosa
+    return librosa.pyin(v, fmin=70, fmax=1100, sr=SR, hop_length=HOP, frame_length=2048)
+
+
+def harmony(v: np.ndarray, m: np.ndarray, pitch=None) -> tuple[float, np.ndarray]:
     """Per frame where a note is sung: (consonant - clashing) share of the music's pitch content, -1..1."""
     import librosa
-    f0, voiced, prob = librosa.pyin(v, fmin=70, fmax=1100, sr=SR, hop_length=HOP, frame_length=2048)
+    f0, voiced, prob = pitch if pitch is not None else sung_pitch(v)
     chroma = librosa.feature.chroma_cqt(y=librosa.effects.harmonic(m, margin=3), sr=SR, hop_length=HOP)
     n = min(len(f0), chroma.shape[1])
     mrms = librosa.feature.rms(y=m, hop_length=HOP)[0][:n]
@@ -113,3 +118,19 @@ def fit(vocal: np.ndarray, music: np.ndarray, sr: int) -> dict:
             "rhythm": None if not np.isfinite(r) else round(r, 3),
             "answer": None if not np.isfinite(a) else round(a, 3),
             "music_tempo": round(tempo, 1), "worst_moments": worst, "seconds": round(n / SR, 1)}
+
+
+def harmony_by_track(vocal: np.ndarray, tracks: dict[str, np.ndarray], sr: int) -> dict[str, float | None]:
+    """The vocal's pitch is read once; each track is scored against it (None = nothing to compare)."""
+    v = _mono(vocal, sr)
+    pitch = sung_pitch(v)
+    out = {}
+    for name, x in tracks.items():
+        m = _mono(x, sr)
+        n = min(len(v), len(m))
+        if float(np.sqrt(np.mean(m[:n] ** 2))) < 1e-4:
+            out[name] = None
+            continue
+        h, _ = harmony(v[:n], m[:n], tuple(a[: n // HOP + 1] for a in pitch))
+        out[name] = None if not np.isfinite(h) else round(h, 3)
+    return out

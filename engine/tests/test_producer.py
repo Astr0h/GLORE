@@ -149,7 +149,7 @@ def test_cloud_tools_map_guide_and_render_for_real(tmp_path, monkeypatch):
         return out
     monkeypatch.setattr(separation, "separate", fake_separate)
     r = gt.op_pmap({}, root, work, {}, {"sid": "abc", "vocal": str(tmp_path / "v.wav"), "bpm": s.BPM, "key": "A minor"})
-    assert r["source_bars"]["vocal"] == r["songmap"]["bars"] and r["source_bars"]["chopriff"] == 4
+    assert r["source_bars"]["vocal"] == r["songmap"]["bars"] and r["source_bars"]["chopriff"] == 400   # rebuilt per plan
     plan, how = producer.make_plan(r["songmap"], "", r["source_bars"], "house", api_key="")
     plan["bpm"] = 126.0                                   # the producer nudges the tempo: sources get conformed
     g = gt.op_pguide({}, root, work, {}, {"sid": "abc", "plan": plan})

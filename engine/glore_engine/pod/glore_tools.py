@@ -283,17 +283,29 @@ def op_pmap(job, root, work, item, p):
     m = songmap.build(dry, SR, bpm, p.get("key"), offset, music=stems or None)
     save(d / "vocal.wav", dry)
     bars = {"vocal": m["bars"]}
-    riff = songmap.riff_loop(dry, SR, bpm, p.get("key"), offset, style=p.get("style", "house"), seed=int(p.get("seed", 0)))
-    if riff is not None:
-        save(d / "chopriff.wav", riff)
-        bars["chopriff"] = 4
+    from glore_engine import chops as _chops
+    _, cinfo = _chops.make_chops(dry, SR, bpm, p.get("key"), style=p.get("style", "house"), seed=int(p.get("seed", 0)),
+                                 offset=offset, duck_under_vocal=0.0)
+    motif = [x for x in cinfo.melody if "midi" in x]
+    chop_note = None
+    if motif and cinfo.notes:   # sung: the riff is rebuilt on the plan's chords later (it can't clash)
+        nt = cinfo.notes[0]
+        save(d / "chop_note.wav", dry[:, int(nt["start"] * SR):int(nt["end"] * SR)])
+        chop_note = nt
+        bars["chopriff"] = BED_BARS
+    else:              # rapped: the hook's syllables as a 4-bar loop
+        riff = songmap.riff_loop(dry, SR, bpm, p.get("key"), offset, style=p.get("style", "house"), seed=int(p.get("seed", 0)))
+        if riff is not None:
+            save(d / "chopriff.wav", riff)
+            bars["chopriff"] = 4
     for k in ("bed.bass", "bed.other", "bed.vox", "kit.bass", "kit.keys", "kit.pad", "kit.full", "kit.kick", "kit.clap", "kit.hats", "kit.perc"):
         bars[k] = BED_BARS
     for k, v in stems.items():
         save(d / f"orig.{k}.wav", v)
         bars[f"orig.{k}"] = m["bars"]
     meta = {"bpm": bpm, "key": p.get("key"), "offset": offset, "source_bars": bars, "roots": m["roots"],
-            "root_cycle": m["root_cycle"], "chords": m.pop("_chords"), "chord_cycle": m.pop("_chord_cycle")}
+            "root_cycle": m["root_cycle"], "chords": m.pop("_chords"), "chord_cycle": m.pop("_chord_cycle"),
+            "motif": motif if chop_note else None, "chop_note": chop_note}
     (d / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (d / "songmap.json").write_text(json.dumps(m), encoding="utf-8")
     return {"songmap": m, "source_bars": bars, "sid": p["sid"]}
@@ -318,7 +330,10 @@ def _psources(d: Path, plan: dict, work: Path) -> dict:
         off = 0.0 if name == "chopriff" else meta["offset"] * meta["bpm"] / bpm
         out[name] = Source(load(g), off)
     from glore_engine import fxrack
-    kit = fxrack.make_kit(plan.get("style") or "house", int(plan["bars"]) + 1, SR, bpm)
+    tr0 = int(round(float(plan.get("transpose") or 0)))
+    cyc = meta.get("root_cycle") or meta.get("roots") or []
+    plan["tonic"] = (int(cyc[0]) + tr0) % 12 if cyc else None      # tunes the kick and the transition sounds
+    kit = fxrack.make_kit(plan.get("style") or "house", int(plan["bars"]) + 1, SR, bpm, root=plan["tonic"])
     for part, x in kit.items():
         out[f"kit.{part}"] = Source(x, 0.0)
     if meta.get("roots"):
@@ -330,6 +345,11 @@ def _psources(d: Path, plan: dict, work: Path) -> dict:
         from glore_engine.songmap import plan_roots
         tr = int(round(float(plan.get("transpose") or 0)))
         ch = [(c % 12 + tr) % 12 + (12 if c >= 12 else 0) for c in plan_roots(plan, meta["chords"], meta.get("chord_cycle"))]
+        if meta.get("motif") and meta.get("chop_note") and "chop_note" in out:
+            from glore_engine import session as _session
+            out["chopriff"] = Source(fxrack.make_chop_riff(out["chop_note"].audio, meta["chop_note"]["midi"] + tr,
+                                                           meta["motif"], ch, SR, bpm, plan.get("style") or "house"), 0.0)
+            _session.align_clips(plan)
         for kind in ("keys", "pad"):
             out[f"kit.{kind}"] = Source(fxrack.make_chords(ch, plan.get("style") or "house", SR, bpm, kind), 0.0)
     return out
@@ -369,7 +389,23 @@ def op_prender(job, root, work, item, p):
             sources[name] = Source(load(bed_dir / f"{k}.wav"), 0.0)
     levels = session.calibrate(sources, SR)
     out = session.render(plan, sources, SR)
+    # clash guard: every pitched track is checked against the vocal; anything that fights it is pulled down
+    from glore_engine.fitmeter import harmony_by_track
+    lead_ids = [t["id"] for t in plan["tracks"] if t["guide"]]
+    cand = {t["id"]: out["tracks"][t["id"]] for t in plan["tracks"]
+            if not t["guide"] and t["role"] != "drums" and t["id"] in out["tracks"]}
+    guard = {}
+    if lead_ids and cand:
+        lead = sum(out["tracks"][i] for i in lead_ids if i in out["tracks"])
+        guard = harmony_by_track(lead, cand, SR)
+        clashing = [i for i, h in guard.items() if h is not None and h < 0.5]
+        if clashing:
+            for t in plan["tracks"]:
+                if t["id"] in clashing:
+                    t["gain_db"] -= 12.0 if guard[t["id"]] < 0.3 else 6.0
+            out = session.render(plan, sources, SR)
     metrics = producer.measure(out, plan, SR)
+    metrics["harmony_by_track"] = guard
     metrics["source_gains_db"] = levels
     sh = metrics["spectrum_share"]   # a boomy, dull mix gets a gentle tilt before mastering
     tilt = []

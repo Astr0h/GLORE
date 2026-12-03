@@ -26,3 +26,25 @@ def test_fit_meter_tells_good_from_broken():
     assert good["rhythm"] > late["rhythm"] + 0.25
     assert good["score"] > max(semitone["score"], late["score"]) + 5
     assert len(good["worst_moments"]) == 5
+
+
+def test_chop_riff_snaps_to_the_chords_and_synths_are_tuned():
+    import librosa
+    from glore_engine import fxrack
+    assert fxrack.snap_to_chord(61, 9 + 12) == 60      # C# over A minor -> C
+    assert fxrack.snap_to_chord(66, 5) == 65           # F# over F major -> F
+    sr, bpm = 22050, 120
+    t = np.arange(int(0.6 * sr)) / sr
+    vowel = np.stack([0.3 * np.sin(2 * np.pi * 220 * t)] * 2).astype(np.float32)   # A3, held
+    motif = [{"step": s_, "midi": m} for s_, m in ((0, 69), (4, 70), (8, 73), (16, 66), (20, 68))]
+    x = fxrack.make_chop_riff(vowel, 57, motif, [21, 5, 21, 5], sr, bpm, "house")
+    y = x.mean(0)
+    f0, vo, _ = librosa.pyin(y, fmin=200, fmax=2000, sr=sr, hop_length=256)
+    bar = len(f0) // 4
+    pcs = lambda a, b: np.round(librosa.hz_to_midi(f0[a:b][vo[a:b]])).astype(int) % 12
+    assert np.isin(pcs(0, bar), [9, 0, 4]).mean() > 0.85 and np.isin(pcs(bar, 2 * bar), [5, 9, 0]).mean() > 0.85
+    # pitched transition sounds land on the song's root
+    s = fxrack.make_synth("sub_drop", 1, sr, bpm, root=7)            # G
+    spec = np.abs(np.fft.rfft(s.mean(0)[int(1.5 * sr):]))
+    f = np.fft.rfftfreq(len(s.mean(0)[int(1.5 * sr):]), 1 / sr)[np.argmax(spec)]
+    assert round(librosa.hz_to_midi(f)) % 12 == 7

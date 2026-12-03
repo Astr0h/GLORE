@@ -97,7 +97,7 @@ def clean_plan(plan: dict, source_bars: dict[str, float] | None = None) -> tuple
             at, bars = _num(c.get("at"), 0, 0, max_bars), _num(c.get("bars"), 1, 1 / 64, max_bars)
             if at >= max_bars:
                 continue
-            frm = _num(c.get("from"), at if src.startswith(("bed.", "kit.")) else 0, -8)   # aligned bar for bar
+            frm = _num(c.get("from"), at if src.startswith(ALIGNED) else 0, -8)   # aligned bar for bar
             if source_bars is not None and src in source_bars and frm >= source_bars[src]:
                 w.append(f"track {t.get('id', ti)}: clip at bar {at:g} starts past the end of {src}")
                 continue
@@ -149,11 +149,12 @@ def clean_plan(plan: dict, source_bars: dict[str, float] | None = None) -> tuple
     return out, w
 
 
-def _clip_audio(c: dict, sources: dict[str, Source], sr: int, bpm: float, w: list[str]) -> np.ndarray | None:
+def _clip_audio(c: dict, sources: dict[str, Source], sr: int, bpm: float, w: list[str],
+                plan_root: int | None = None) -> np.ndarray | None:
     bar = 240.0 / bpm * sr
     n = int(round(c["bars"] * bar))
     if c["src"].startswith("synth:"):
-        x = fxrack.make_synth(c["src"][6:], c["bars"], sr, bpm, seed=int(c["at"] * 16))[:, :n]
+        x = fxrack.make_synth(c["src"][6:], c["bars"], sr, bpm, seed=int(c["at"] * 16), root=plan_root)[:, :n]
         return np.pad(x, ((0, 0), (0, n - x.shape[1])))
     src = sources.get(c["src"])
     if src is None:
@@ -194,7 +195,7 @@ def render(plan: dict, sources: dict[str, Source], sr: int, guide_only: bool = F
                 continue
         buf = np.zeros((2, total), dtype=np.float32)
         for c in clips:
-            x = _clip_audio(c, sources, sr, bpm, w)
+            x = _clip_audio(c, sources, sr, bpm, w, plan.get("tonic"))
             if x is None:
                 continue
             fx = c["fx"] if not guide_only else [f for f in c["fx"] if f.get("type") not in fxrack.TAIL_FX]
@@ -412,3 +413,16 @@ def crop_plan(plan: dict, start: float, bars: float) -> dict:
     p["sections"], p["bars"] = secs, int(np.ceil(bars))
     p["preview"] = {"from_bar": start, "bars": bars}
     return p
+
+
+ALIGNED = ("bed.", "kit.", "chopriff")
+
+
+def align_clips(plan: dict, names: tuple = ("chopriff",)) -> None:
+    """Sources rebuilt on the plan's own timeline (bar N = output bar N): their clips read the same bar
+    they play at, and don't loop (a loop would repeat the wrong chords)."""
+    for t in plan["tracks"]:
+        for c in t["clips"]:
+            if c["src"] in names:
+                c["from"] = c["at"]
+                c.pop("loop", None)

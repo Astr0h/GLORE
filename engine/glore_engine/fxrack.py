@@ -353,8 +353,20 @@ def apply_fx(x: np.ndarray, sr: int, chain: list[dict] | None, ctx: dict, warnin
 
 # ---------------------------------------------------------------- synth sources (transitions)
 
-def make_synth(kind: str, bars: float, sr: int, bpm: float, seed: int = 0) -> np.ndarray:
-    """Transition sounds, built from scratch, `bars` long, ending (riser) or starting (the rest) on the bar."""
+def _root_hz(root: int | None, low: float) -> float:
+    """The song's root (pitch class) as a frequency at or just above `low` Hz; None = A."""
+    pc = 9 if root is None else int(root) % 12
+    f = 440 * 2 ** ((pc - 9) / 12)
+    while f >= 2 * low:
+        f /= 2
+    while f < low:
+        f *= 2
+    return f
+
+
+def make_synth(kind: str, bars: float, sr: int, bpm: float, seed: int = 0, root: int | None = None) -> np.ndarray:
+    """Transition sounds, built from scratch, `bars` long, ending (riser) or starting (the rest) on the bar.
+    Anything with a pitch is tuned to the song's root, so it can't clash."""
     rng = np.random.default_rng(seed)
     n = max(256, int(bars * 4 * 60.0 / bpm * sr))
     t = np.arange(n) / sr
@@ -365,18 +377,20 @@ def make_synth(kind: str, bars: float, sr: int, bpm: float, seed: int = 0) -> np
         y = fx_filter(noise, sr, {"mode": "bp" if kind == "riser" else "hp", "cutoff": [[0, 300], [1, 9000]],
                                   "resonance": 0.5}, ctx)
         if kind == "riser":
-            f = 110 * 2 ** (u * 3)
+            f = _root_hz(root, 90) * 2 ** (u * 3)       # sweeps up 3 octaves, from the root to the root
             tone = np.sin(2 * np.pi * np.cumsum(f) / sr).astype(np.float32) * 0.15
             y = y + np.stack([tone, tone])
         y = y * (u ** 2)[None]
     elif kind == "downlifter":
         y = fx_filter(noise, sr, {"mode": "lp", "cutoff": [[0, 9000], [1, 150]], "resonance": 0.4}, ctx) * ((1 - u) ** 1.5)[None]
     elif kind == "impact":
-        boom = np.sin(2 * np.pi * np.cumsum(40 + 60 * np.exp(-t * 8)) / sr) * np.exp(-t * 2.5)
+        f0 = _root_hz(root, 38)
+        boom = np.sin(2 * np.pi * np.cumsum(f0 + 60 * np.exp(-t * 8)) / sr) * np.exp(-t * 2.5)
         y = np.stack([boom, boom]).astype(np.float32) * 0.9 + noise * np.exp(-t * 6)[None]
         y = fx_reverb(y.astype(np.float32), sr, {"size": 0.9, "mix": 0.5}, ctx)
     elif kind == "sub_drop":
-        s = np.sin(2 * np.pi * np.cumsum(120 * np.exp(-t * 3) + 30) / sr) * np.exp(-t * 1.5)
+        f0 = _root_hz(root, 30)
+        s = np.sin(2 * np.pi * np.cumsum(3 * f0 * np.exp(-t * 3) + f0) / sr) * np.exp(-t * 1.5)
         y = np.stack([s, s]) * 0.9
     elif kind == "snare_roll":  # hits that double in speed towards the end: the build
         y = np.zeros((2, n), dtype=np.float32)
@@ -389,7 +403,8 @@ def make_synth(kind: str, bars: float, sr: int, bpm: float, seed: int = 0) -> np
             L = min(n - s, int(0.12 * sr))
             if L > 0:
                 tt = np.arange(L) / sr
-                hit = (rng.standard_normal(L) * np.exp(-tt * 35) + 0.5 * np.sin(2 * np.pi * 190 * tt) * np.exp(-tt * 50))
+                hit = (rng.standard_normal(L) * np.exp(-tt * 35)
+                       + 0.5 * np.sin(2 * np.pi * _root_hz(root, 160) * tt) * np.exp(-tt * 50))
                 y[:, s:s + L] += (hit * (0.35 + 0.65 * frac)).astype(np.float32)
             pos += step
         y = fx_eq(y, sr, {"hp": 180}, ctx)
@@ -409,9 +424,9 @@ SYNTHS = ("riser", "downlifter", "impact", "sub_drop", "noise_sweep", "snare_rol
 KIT_PARTS = ("kick", "clap", "hats", "perc")
 
 
-def _hit_kick(sr, punch=1.0):
+def _hit_kick(sr, punch=1.0, base=48.0):
     t = np.arange(int(0.42 * sr)) / sr
-    f = 48 + 110 * np.exp(-t * 38) * punch
+    f = base + 110 * np.exp(-t * 38) * punch
     body = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 7.5)
     click = np.exp(-t * 900) * 0.5
     return np.tanh((body + click) * 1.6).astype(np.float32) * 0.9
@@ -452,7 +467,7 @@ KITS = {
 }
 
 
-def make_kit(style: str, bars: int, sr: int, bpm: float, seed: int = 0) -> dict[str, np.ndarray]:
+def make_kit(style: str, bars: int, sr: int, bpm: float, seed: int = 0, root: int | None = None) -> dict[str, np.ndarray]:
     """A drum machine on the exact grid: {"kick", "clap", "hats", "perc", "full"}, each (2, n), `bars` long.
     The hats open on the offbeat, every 8th bar ends with a small fill."""
     rng = np.random.default_rng(seed)
@@ -460,7 +475,7 @@ def make_kit(style: str, bars: int, sr: int, bpm: float, seed: int = 0) -> dict[
     bar = int(round(240.0 / bpm * sr))
     step = bar / 16
     n = bars * bar
-    sounds = {"kick": _hit_kick(sr), "clap": _hit_clap(sr, rng),
+    sounds = {"kick": _hit_kick(sr, base=_root_hz(root, 43) if root is not None else 48.0), "clap": _hit_clap(sr, rng),
               "hats": _hit_noise(sr, rng, 0.16 if style in ("house", "garage") else 0.05, 28 if style in ("house", "garage") else 90, 7000),
               "perc": _hit_noise(sr, rng, 0.04, 110, 8500)}
     level = {"kick": 0.42, "clap": 0.32, "hats": 0.15, "perc": 0.07}   # sits right against a -20 dB vocal and bed
@@ -587,3 +602,50 @@ def make_chords(chords: list[int], style: str, sr: int, bpm: float, kind: str = 
                 out[1, pos:pos + L] += cache[ch][:out.shape[1] - pos] * 1.05
     x = pb.Pedalboard([pb.HighpassFilter(150), pb.Reverb(room_size=0.45, wet_level=0.2, dry_level=0.9)])(out[:, :n], sr)
     return x.astype(np.float32)
+
+
+
+# ---------------------------------------------------------------- the vocal-chop riff, played over the song's chords
+
+def snap_to_chord(midi: int, chord: int) -> int:
+    """The chord tone (root, third, fifth) nearest to `midi`."""
+    root, minor = chord % 12, chord >= 12
+    pcs = [root, (root + (3 if minor else 4)) % 12, (root + 7) % 12]
+    return min((midi + d for d in range(-6, 7) if (midi + d) % 12 in pcs), key=lambda x: (abs(x - midi), x))
+
+
+def make_chop_riff(sample: np.ndarray, sample_midi: float, motif: list[dict], chords: list[int], sr: int,
+                   bpm: float, style: str = "house") -> np.ndarray:
+    """The song's own melody (motif: 2 bars of {step 0-31, midi}) played with a chopped vowel (sample, sung at
+    sample_midi), every note moved to the nearest note of the chord under it - so it can't clash.
+    House: an octave up, gated 16ths (the sampler sound). Others: as sung, notes held."""
+    from .chops import _env, _fit_length, _repitch
+    bar = int(round(240.0 / bpm * sr))
+    step = bar / 16
+    n = len(chords) * bar
+    out = np.zeros((2, n + sr), dtype=np.float32)
+    up = 12 if style == "house" else (-12 if style == "rnb" else 0)
+    cache: dict = {}
+    for b, ch in enumerate(chords):
+        for m in motif:
+            if int(m["step"]) // 16 != b % 2:
+                continue
+            target = snap_to_chord(int(m["midi"]), ch) + up
+            beats = 0.25 if style == "house" else max(0.25, float(m.get("beats", 0.5)))
+            k = (target, beats)
+            if k not in cache:
+                shift = float(target - sample_midi)
+                while shift > 14:   # out of the sampler's range: same note, another octave (never another note)
+                    shift -= 12
+                while shift < -14:
+                    shift += 12
+                x = _repitch(sample, sr, shift, abs(shift) >= 9)
+                L = int(beats * 60.0 / bpm * sr)
+                x = _fit_length(x, L)
+                cache[k] = (x * _env(x.shape[1], sr, 0.0 if style == "house" else 0.3)).astype(np.float32)
+            x = cache[k]
+            pos = int(b * bar + (int(m["step"]) % 16) * step)
+            out[:, pos:pos + x.shape[1]] += x[:, :out.shape[1] - pos]
+    out = out[:, :n]
+    peak = float(np.max(np.abs(out))) or 1.0
+    return (out / peak * 0.3).astype(np.float32)

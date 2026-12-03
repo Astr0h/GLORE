@@ -269,8 +269,23 @@ def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: in
     beat = 60.0 / bpm
     n = vocal.shape[1]
     nbars = int(np.ceil((n / sr - offset) / (4 * beat))) + 2
-    pitch = fitmeter.sung_pitch(fitmeter._mono(vocal, sr))
     notes = chops.find_notes(chops._mono(vocal, sr))
+    # judge on the ~48 s where the voice is busiest (the whole song is too slow to score 14 times)
+    fs = fitmeter.SR
+    bar_n = int(round(4 * beat * fs))
+    win_bars = max(1, int(round(48.0 / (4 * beat))))
+    vm = fitmeter._mono(vocal, sr)
+    energy = np.array([float(np.mean(vm[int(offset * fs) + b * bar_n:int(offset * fs) + (b + 1) * bar_n] ** 2) or 0)
+                       for b in range(nbars)])
+    if len(energy) > win_bars:
+        sums = np.convolve(np.nan_to_num(energy), np.ones(win_bars), "valid")
+        b0 = int(np.argmax(sums))
+    else:
+        b0 = 0
+    win_s = int(round((offset + b0 * 4 * beat) * fs))
+    win_e = min(len(vm), win_s + win_bars * bar_n)
+    vw = vm[win_s:win_e]
+    pitch = fitmeter.sung_pitch(vw)
     cands = []
     ks = [0]
     if music:
@@ -295,14 +310,18 @@ def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: in
     tried = []
 
     def score(name, o, ch):
-        mus = fxrack.make_chords(ch, "house", sr, bpm, "pad") * 3 + fxrack.make_bass([c % 12 for c in ch], "house", sr, bpm)
-        lead = int(round(o * sr))
-        x = np.zeros((2, n), dtype=np.float32)
-        m = min(n - lead, mus.shape[1])
-        x[:, lead:lead + m] = mus[:, :m]
-        v = fitmeter._mono(vocal, sr)
-        mm = fitmeter._mono(x, sr)
-        h, _ = fitmeter.harmony(v, mm[:len(v)], pitch)
+        # bars of this reading that overlap the window, rendered and laid where they fall
+        bs = max(0, int(np.floor((win_s / fs - o) / (4 * beat))))
+        be = bs + win_bars + 2
+        seg = list(ch[bs:be]) or [ch[-1] if ch else 21]
+        mus = fxrack.make_chords(seg, "house", sr, bpm, "pad") * 3 + fxrack.make_bass([c % 12 for c in seg], "house", sr, bpm)
+        mm = fitmeter._mono(mus, sr)
+        start = int(round((o + bs * 4 * beat) * fs)) - win_s    # where the rendered bars start, relative to the window
+        x = np.zeros(len(vw), dtype=np.float32)
+        a, b = max(0, start), min(len(vw), start + len(mm))
+        if b > a:
+            x[a:b] = mm[a - start:b - start]
+        h, _ = fitmeter.harmony(vw, x, pitch)
         tried.append({"method": name, "offset": o, "chords": list(ch), "score": None if not np.isfinite(h) else round(float(h), 3)})
         log(f"  chords {name}: fits {tried[-1]['score']}")
         return tried[-1]

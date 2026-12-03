@@ -295,6 +295,10 @@ def op_pmap(job, root, work, item, p):
     m["chords_from"] = {"method": pick["method"], "fit": pick["score"], "tried": pick["tried"]}
     cnt = np.bincount([c % 12 for c in pick["chords"]], minlength=12)
     tonic = int(np.argmax(cnt))      # the root the song sits on most
+    try:                             # ...unless the vocal says another note sits better under it
+        tonic = songmap.choose_tonic(dry, SR, bpm, offset)
+    except Exception as e:
+        print(f"kick tuning by ear failed ({e}); using {tonic}", flush=True)
     save(d / "vocal.wav", dry)
     bars = {"vocal": m["bars"]}
     from glore_engine import chops as _chops

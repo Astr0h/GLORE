@@ -345,3 +345,33 @@ def choose_chords(vocal: np.ndarray, music: dict[str, np.ndarray] | None, sr: in
     m = re.search(r"moved ([+-]\d+) semitones", best["method"])
     return {**best, "shift": int(m.group(1)) if m else 0,
             "tried": [{k: t[k] for k in ("method", "score")} for t in tried]}
+
+
+def choose_tonic(vocal: np.ndarray, sr: int, bpm: float, offset: float, candidates=None, log=print) -> int:
+    """The note to tune the kick (and transition sounds) to: a tuned kick is loud and long, so the vocal
+    decides which of the 12 notes sits under it best (on the busiest 48 s)."""
+    from . import fitmeter, fxrack
+    fs = fitmeter.SR
+    beat = 60.0 / bpm
+    vm = fitmeter._mono(vocal, sr)
+    bar_n = int(round(4 * beat * fs))
+    win_bars = max(1, int(round(48.0 / (4 * beat))))
+    o = int(offset * fs)
+    nb = max(1, (len(vm) - o) // bar_n)
+    e = np.array([float(np.mean(vm[o + b * bar_n:o + (b + 1) * bar_n] ** 2)) for b in range(nb)])
+    b0 = int(np.argmax(np.convolve(e, np.ones(win_bars), "valid"))) if nb > win_bars else 0
+    ws = o + b0 * bar_n
+    vw = vm[ws:ws + win_bars * bar_n]
+    pitch = fitmeter.sung_pitch(vw)
+    scores = {}
+    for r in (candidates if candidates is not None else range(12)):
+        k = fxrack.make_kit("house", win_bars, sr, bpm, root=int(r))["kick"]
+        km = fitmeter._mono(k, sr)[:len(vw)]
+        x = np.zeros(len(vw), np.float32)
+        x[:len(km)] = km
+        h, _ = fitmeter.harmony(vw, x, pitch)
+        scores[int(r)] = float(h) if np.isfinite(h) else -9.0
+    best = max(scores, key=scores.get)
+    log(f"  kick tuned to {chops.NOTES[best]} (fits {scores[best]:.2f}; " +
+        ", ".join(f"{chops.NOTES[k]} {v:.2f}" for k, v in sorted(scores.items(), key=lambda kv: -kv[1])[:4]) + ")")
+    return best

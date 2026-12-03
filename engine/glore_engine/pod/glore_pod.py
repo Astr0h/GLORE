@@ -729,7 +729,8 @@ def run_produce_job(job: dict, root: Path, ace: Ace, log, status: Status) -> dic
                 "master": job.get("master", "pack"), "pack": job.get("pack", "house")})
             rel = lambda f: str(Path(f).relative_to(root)).replace("\\", "/")
             results.append({"name": name, "mp3": rel(m["mp3"]), "beat_mp3": rel(m["beat_mp3"]), "zip": rel(m["zip"]),
-                            "mastered_to": m.get("mastered_to"), "seed": seed, "metrics": m["metrics"]})
+                            "mastered_to": m.get("mastered_to"), "seed": seed, "metrics": m["metrics"],
+                            "fit": m["metrics"].get("fit_harmony")})
         except RuntimeError as e:
             results.append({"name": name, "error": str(e)})
     shutil.rmtree(work, ignore_errors=True)

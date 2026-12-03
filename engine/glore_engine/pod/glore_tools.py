@@ -406,6 +406,10 @@ def op_prender(job, root, work, item, p):
             out = session.render(plan, sources, SR)
     metrics = producer.measure(out, plan, SR)
     metrics["harmony_by_track"] = guard
+    if lead_ids:   # the gate: everything else vs the vocal, the same score the originals get (0.57-0.83)
+        lead = sum(out["tracks"][i] for i in lead_ids if i in out["tracks"])
+        rest = sum(x for i, x in out["tracks"].items() if i not in lead_ids)
+        metrics["fit_harmony"] = harmony_by_track(lead, {"all": rest}, SR)["all"]
     metrics["source_gains_db"] = levels
     sh = metrics["spectrum_share"]   # a boomy, dull mix gets a gentle tilt before mastering
     tilt = []

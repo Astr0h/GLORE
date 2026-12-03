@@ -976,6 +976,10 @@ def cmd_produce(a) -> dict:
         vol.delete_many(junk)
     except CloudError as e:
         print(f"  (couldn't tidy the session away: {e})")
+    for t in res.get("takes", []):
+        f = t.get("fit")
+        print(f"  fits the vocal: {f} {'(in the originals range)' if f is not None and f >= 0.57 else '(below the originals: 0.57-0.83)'}"
+              f"  {t.get('name')}", flush=True)
     print(json.dumps({"job": jid, "title": res.get("title"), "notes": res.get("notes"),
                       "takes": [t.get("name") for t in res["takes"]]}, indent=2))
     if a.out:

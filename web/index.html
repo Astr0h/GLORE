@@ -543,6 +543,8 @@ function renderTakes() {
           ${t.zip_media ? dl(t.zip_media, t.name + " (stems).zip", "Stems ZIP (WAV)")
             : t.zip && j.gh_run ? `<a class="ghost btnlink" style="text-decoration:none;color:var(--text)" href="https://github.com/${esc(cfg.repo)}/actions/runs/${esc(j.gh_run)}" target="_blank" rel="noopener">Stems ZIP on GitHub ↗</a>` : ""}</div>
         ${t.mastered_to ? `<div class="faint" style="font-size:12px">Mastered like ${esc(t.mastered_to)}</div>` : ""}
+        ${t.fit != null ? `<div style="font-size:12px;color:${t.fit >= 0.57 ? "var(--ok,#5fd38d)" : "var(--danger)"}">Fits the vocal: ${Math.round(t.fit * 100)}
+          <span class="faint">(the original songs score 57–83)</span></div>` : ""}
         ${t.planned_caption ? `<div class="cap">${esc(t.planned_caption)}</div>` : ""}</div>`
       : `<div class="take"><b>${esc(t.name)}</b><div class="cap" style="color:var(--danger)">${esc(t.error || "failed")}</div></div>`).join("");
     return `<div class="card">${head}<div style="margin-top:12px">${notes}${arr}${takes}</div></div>`;

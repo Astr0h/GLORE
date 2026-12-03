@@ -212,6 +212,7 @@ nav button { max-width: 120px; padding: 8px 2px; }
       </div>
       <label>Producer</label>
       <select id="brainModel"><option value="standard">Standard (Sonnet): fast, cheaper</option><option value="deep">Deep (Fable): for tracks that matter</option></select>
+      <div class="toggle"><span>Preview<br><span class="faint" style="font-size:12px">about a minute: one build and drop, ~10–15 min to make</span></span><input type="checkbox" id="preview" checked></div>
       </div>
       <label>LoRA</label>
       <select id="songLora"></select>
@@ -664,6 +665,7 @@ async function buildSong() {
     if ($("#songBpm").value) args += ` --bpm ${Number($("#songBpm").value)}`;
     if ($("#songKey").value) args += ` --key ${$("#songKey").value.replace(" ", "_")}`;
     progress(0.95, "Starting the cloud job…");
+    if (producerMode && $("#preview").checked) args += " --preview";
     if (producerMode) {
       const spec = { brief: $("#brief").value.trim(), style: songStyle, model: $("#brainModel").value,
         takes: takes.map((t) => ({ name: t.name, lora: t.lora, scale: t.scale, seed: t.seed, pack: songStyle })) };

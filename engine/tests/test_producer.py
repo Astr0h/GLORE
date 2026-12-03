@@ -273,3 +273,23 @@ def test_chord_machine_plays_the_songs_chords():
     got = songmap.bar_chords([9, 9, 5, 5], np.stack([h, h]), s.SR, s.BPM, 0.0, "C# major")
     assert got == [21, 21, 5, 5]
     assert songmap.bar_chords([9, 5], None, s.SR, s.BPM, 0.0, "A minor") == [21, 5]
+
+
+def test_preview_crop(world):
+    m, src, bars = world
+    plan, _ = producer.make_plan(m, "", bars, api_key="")
+    w0, wn = session.preview_window(plan)
+    first_big = next(x for x in plan["sections"] if x["energy"] >= 0.8)
+    assert w0 == first_big["start"] - 8 and wn == 24
+    p = session.crop_plan(plan, w0, wn)
+    assert p["bars"] == 24 and p["sections"][0]["start"] == 0 and p["preview"]["from_bar"] == w0
+    assert all(0 <= c["at"] and c["at"] + c["bars"] <= 24 for t in p["tracks"] for c in t["clips"])
+    for t in p["tracks"]:   # aligned sources stay aligned; the vocal keeps playing the same lines
+        for c in t["clips"]:
+            if c["src"].startswith(("kit.", "bed.")):
+                assert c["from"] == c["at"]
+    lead = next(t for t in p["tracks"] if t["guide"])["clips"][0]
+    orig = next(c for t in plan["tracks"] if t["guide"] for c in t["clips"] if c["at"] <= w0 + lead["at"] < c["at"] + c["bars"])
+    assert lead["from"] - lead["at"] == orig["from"] - orig["at"] + w0
+    out = session.render(p, src, s.SR)
+    assert abs(out["mix"].shape[1] / s.SR - 24 * s.BAR) < 0.1

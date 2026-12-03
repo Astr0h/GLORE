@@ -373,3 +373,42 @@ def calibrate(sources: dict[str, Source], sr: int) -> dict[str, float]:
             sources[k] = Source((sources[k].audio * gain).astype(np.float32), sources[k].offset)
             gains[k] = round(20 * np.log10(gain), 1)
     return gains
+
+
+def preview_window(plan: dict, build: int = 8, body: int = 16) -> tuple[float, float]:
+    """Where a short preview should look: the build into the first big section, and that section."""
+    big = [x for x in plan.get("sections", []) if x["energy"] >= 0.8]
+    if not big:
+        big = sorted(plan.get("sections", []), key=lambda x: -x["energy"])[:1]
+    s0 = big[0]["start"] if big else min(build, plan["bars"])
+    start = max(0.0, float(np.floor(s0 - build)))
+    return start, float(min(plan["bars"] - start, s0 - start + body))
+
+
+def crop_plan(plan: dict, start: float, bars: float) -> dict:
+    """The plan from `start` for `bars` bars, as a plan of its own. Aligned sources (bed.*, kit.*) stay aligned
+    to the new timeline (they are rebuilt for it); everything else keeps playing the same part of its source."""
+    import copy
+    p = copy.deepcopy(plan)
+    end = start + bars
+    for t in p["tracks"]:
+        clips = []
+        for c in t["clips"]:
+            a, e = c["at"], c["at"] + c["bars"]
+            na, ne = max(a, start), min(e, end)
+            if ne <= na:
+                continue
+            aligned = c["src"].startswith(("bed.", "kit."))
+            c["from"] = (na - start) + (c["from"] - c["at"]) if aligned else c["from"] + (na - a)
+            c["at"], c["bars"] = na - start, ne - na
+            clips.append(c)
+        t["clips"] = clips
+    p["tracks"] = [t for t in p["tracks"] if t["clips"]]
+    secs = []
+    for x in p.get("sections", []):
+        a, e = max(x["start"], start), min(x["start"] + x["bars"], end)
+        if e > a:
+            secs.append({**x, "start": a - start, "bars": e - a})
+    p["sections"], p["bars"] = secs, int(np.ceil(bars))
+    p["preview"] = {"from_bar": start, "bars": bars}
+    return p

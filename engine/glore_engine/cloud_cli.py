@@ -759,9 +759,9 @@ def cmd_song(a) -> dict:
     return {"job": job_id}
 
 
-def _queue(vol: cloud.Volume, mgr: CloudManager, job: dict, hard_cap_s: float = 5400) -> dict:
+def _queue(vol: cloud.Volume, mgr: CloudManager, job: dict, hard_cap_s: float = 5400, idle_min: float = 10) -> dict:
     vol.put_bytes(f"glore/queue/{job['id']}.json", json.dumps(job).encode())
-    return _start_or_reuse(mgr, "train", hard_cap_s, 10, {"job": job["id"]}, gpus=work_gpus())
+    return _start_or_reuse(mgr, "train", hard_cap_s, idle_min, {"job": job["id"]}, gpus=work_gpus())
 
 
 def _done(vol: cloud.Volume, job_id: str, timeout_min: float, what: str) -> dict:
@@ -803,10 +803,13 @@ def cmd_produce(a) -> dict:
     sync_scripts(vol)
     sid = uuid.uuid4().hex[:10]
     run = os.environ.get("GITHUB_RUN_ID")
+    idle = 30 if a.preview else 10   # while comparing previews the GPU stays warm between them
+    if a.preview:
+        takes = takes[:2]
 
     # 1. ears
     map_id = uuid.uuid4().hex[:10]
-    row = _queue(vol, mgr, {"id": map_id, "mode": "produce_map", "phase": "map", "sid": sid, "item": item_id,
+    row = _queue(vol, mgr, idle_min=idle, job={"id": map_id, "mode": "produce_map", "phase": "map", "sid": sid, "item": item_id,
                             "kind": a.kind, "variant": a.variant, "bpm": a.bpm or item.get("bpm"),
                             "key": (a.key or "").replace("_", " ") or item.get("key"), "style": style,
                             "seed": int(takes[0].get("seed", 0))})
@@ -825,18 +828,24 @@ def cmd_produce(a) -> dict:
     for w in how.get("warnings", [])[:10]:
         print(f"    note: {w}")
     vol.put_bytes(f"glore/produce/{sid}/plan1.json", json.dumps({"plan": plan, "how": how, "brief": brief}).encode())
+    if a.preview:  # one build and drop, about a minute: quick to make, quick to compare
+        from . import session
+        w0, wn = session.preview_window(plan)
+        plan = session.crop_plan(plan, w0, wn)
+        print(f"  preview: bars {w0:g}-{w0 + wn:g} of the plan ({wn * 240 / plan['bpm']:.0f} s)", flush=True)
 
     def render(plan, takes, how, replaces=None) -> tuple[str, dict]:
         jid = uuid.uuid4().hex[:10]
-        _queue(vol, mgr, {"id": jid, "mode": "produce", "phase": "render", "sid": sid, "plan": plan, "variant": a.variant,
+        _queue(vol, mgr, idle_min=idle, job={"id": jid, "mode": "produce", "phase": "render", "sid": sid, "plan": plan, "variant": a.variant,
                           "takes": takes, "master": a.master, "pack": style, "kind": a.kind, "gh_run": run,
                           "guide_sig": producer.guide_signature(plan), "brief": brief, "replaces": replaces,
                           "producer": {k: how.get(k) for k in ("by", "model", "error", "verdict") if how.get(k)}})
         return jid, _done(vol, jid, a.timeout_min, "Producing the song")
 
     # 3. hands, 4. a second look
-    jid, res = render(plan, takes[:1] if how["by"] == "claude" and not a.no_revise else takes, how)
-    if how["by"] == "claude" and not a.no_revise:
+    revise_it = how["by"] == "claude" and not a.no_revise and not a.preview
+    jid, res = render(plan, takes[:1] if revise_it else takes, how)
+    if revise_it:
         metrics = next((t["metrics"] for t in res["takes"] if t.get("metrics")), {})
         for pr in metrics.get("problems", []):
             print(f"    found: {pr}", flush=True)
@@ -1317,6 +1326,7 @@ def main(argv: list[str] | None = None) -> int:
     pd.add_argument("--key")
     pd.add_argument("--master", default="pack")
     pd.add_argument("--no-revise", action="store_true")
+    pd.add_argument("--preview", action="store_true", help="about a minute (one build and drop), no revision pass")
     pd.add_argument("--wait", action="store_true")   # always waits; accepted for symmetry with song
     pd.add_argument("--out", default="")
     pd.add_argument("--timeout-min", type=float, default=60)

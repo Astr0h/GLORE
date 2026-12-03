@@ -740,7 +740,7 @@ def cmd_fitstems(a) -> dict:
     from .audio_io import load_stereo
     from .fitmeter import fit
     vol = manager().volume()
-    zips = [k for k in vol.list_keys("outputs/") if k.endswith("(stems).zip") and a.match.lower() in k.lower()]
+    zips = [k for k in vol.list_keys("outputs/") if k.endswith("(stems).zip") and " ".join(a.match).lower() in k.lower()]
     if not zips:
         raise CloudError(f"no stems ZIP matching {a.match}")
     tmp = Path(tempfile.mkdtemp())
@@ -1439,7 +1439,7 @@ def main(argv: list[str] | None = None) -> int:
     ls_.add_argument("--takes", required=True)
     ls_.add_argument("--timeout-min", type=float, default=80)
     fs = sub.add_parser("fitstems")
-    fs.add_argument("--match", required=True)
+    fs.add_argument("--match", required=True, nargs="+")
     fl = sub.add_parser("fitlab")
     fl.add_argument("--takes", required=True)
     ft = sub.add_parser("fit")

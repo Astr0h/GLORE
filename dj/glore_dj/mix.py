@@ -90,17 +90,14 @@ def plan_mix(tracks: list[dict], bars: int = 32, order: str = "given", bpm: floa
     if not tracks:
         raise ValueError("no tracks")
     tracks = auto_order(tracks) if order == "auto" else list(tracks)
-    mb = master_bpm(tracks, bpm)
-    bar_s = 240.0 / mb
+    mb = master_bpm(tracks, bpm)       # only used to line up half/double-time readings (and as the fixed tempo)
+    fixed = bool(bpm)
     warnings = []
     decks = []
     for i, t in enumerate(tracks):
         nat = fold(t["bpm"], mb)
-        ratio = mb / nat
-        if abs(ratio - 1) > 0.08:
-            warnings.append(f"{t['title']}: {nat:.1f} BPM played at {mb:g} ({(ratio - 1) * 100:+.1f}%) will sound stretched")
-        decks.append({"id": t["id"], "title": t["title"], "deck": 1 + i % 2, "bpm": t["bpm"], "native_bpm": nat,
-                      "ratio": ratio, "pitch_pct": round((ratio - 1) * 100, 2), "key": t["key"], "camelot": t["camelot"],
+        decks.append({"id": t["id"], "title": t["title"], "deck": 1 + i % 2, "bpm": t["bpm"], "native_bpm": round(nat, 3),
+                      "key": t["key"], "camelot": t["camelot"],
                       "trim_db": round(LOUD_TARGET - t["loudness_db"], 1), "a": t,
                       "first": 0, "last": t["bars"], "pre": None, "post": None, "tail": i == len(tracks) - 1})
     transitions = []
@@ -159,15 +156,75 @@ def plan_mix(tracks: list[dict], bars: int = 32, order: str = "given", bpm: floa
     for tr in transitions:
         tr["at"] = decks[tr["to"]]["start"]
     total_bars = decks[-1]["start"] + decks[-1]["length"]
-    _automate(decks, transitions)
-    moves = _moves(decks, transitions, bar_s)
+    tempo = tempo_curve(decks, transitions, mb if fixed else None)
+    times = bar_times(tempo, total_bars)
     for D in decks:
-        D["start_s"] = round(D["start"] * bar_s, 3)
-        D["end_s"] = round((D["start"] + D["length"]) * bar_s, 3)
-    return {"bpm": mb, "bar_seconds": bar_s, "bars": total_bars, "style": style,
-            "seconds": round(total_bars * bar_s, 1), "warnings": warnings,
+        lo = min(bpm_at(tempo, b + 0.5) for b in range(D["start"], D["start"] + D["length"]))
+        hi = max(bpm_at(tempo, b + 0.5) for b in range(D["start"], D["start"] + D["length"]))
+        p0 = (bpm_at(tempo, D["start"]) / D["native_bpm"] - 1) * 100
+        D["pitch_pct"] = round(p0, 2)
+        D["pitch_range"] = [round((lo / D["native_bpm"] - 1) * 100, 2), round((hi / D["native_bpm"] - 1) * 100, 2)]
+        worst = max(abs(x) for x in D["pitch_range"])
+        if worst > 8:
+            warnings.append(f"{D['title']}: plays up to {worst:.1f}% off its own tempo ({D['native_bpm']:g} BPM), it may sound stretched")
+    _automate(decks, transitions)
+    moves = _moves(decks, transitions, times, tempo)
+    for D in decks:
+        D["start_s"] = round(times[D["start"]], 3)
+        D["end_s"] = round(times[D["start"] + D["length"]], 3)
+    span = [bpm_at(tempo, b) for b in range(total_bars + 1)]
+    return {"bpm": round(bpm_at(tempo, 0), 2), "bpm_range": [round(min(span), 2), round(max(span), 2)], "fixed": fixed,
+            "tempo": tempo, "bar_times": [round(x, 4) for x in times], "bar_seconds": times[-1] / max(1, total_bars),
+            "bars": total_bars, "style": style, "seconds": round(times[-1], 1), "warnings": warnings,
             "tracks": [{k: v for k, v in D.items() if k != "a"} for D in decks],
             "transitions": transitions, "moves": moves}
+
+
+# ------------------------------------------------------------------ tempo: each track at its own speed, glides between
+def tempo_curve(decks, transitions, fixed: float | None = None) -> list[list[float]]:
+    """[[master bar, bpm], ...], linear between points. Every track plays at its own tempo; before a handover the
+    playing track eases toward the next one's tempo (about 8 bars per BPM, 8-64 bars), finishing as it fades out,
+    so the new track then runs at its own speed - what a DJ does with the tempo fader and SYNC."""
+    if fixed:
+        return [[0, float(fixed)]]
+    kf = [[0, decks[0]["native_bpm"]]]
+    floor = 0
+    for tr in transitions:
+        A, B = decks[tr["from"]], decks[tr["to"]]
+        a, b = A["native_bpm"], B["native_bpm"]
+        end = tr["at"] + tr["bars"]                     # the old track is gone here
+        d = abs(b - a)
+        if d < 0.05:
+            floor = end
+            continue
+        length = min(64, max(8, math.ceil(d * 8 / 8) * 8))
+        start = max(floor, end - length)
+        kf += [[start, a], [end, b]]
+        tr["tempo"] = {"from_bar": start, "to_bar": end, "from_bpm": a, "to_bpm": b}
+        floor = end
+    return kf
+
+
+def bpm_at(tempo: list, bar: float) -> float:
+    if bar <= tempo[0][0]:
+        return float(tempo[0][1])
+    for (x0, y0), (x1, y1) in zip(tempo, tempo[1:]):
+        if bar < x1:
+            return float(y0 + (y1 - y0) * (bar - x0) / (x1 - x0)) if x1 > x0 else float(y1)
+    return float(tempo[-1][1])
+
+
+def bar_times(tempo: list, bars: int) -> list[float]:
+    """Seconds into the mix where each master bar starts (each bar at the tempo of its middle)."""
+    out = [0.0]
+    for b in range(bars):
+        out.append(out[-1] + 240.0 / bpm_at(tempo, b + 0.5))
+    return out
+
+
+def time_at(times: list[float], bar: float) -> float:
+    i = int(max(0, min(len(times) - 2, math.floor(bar))))
+    return times[i] + (times[i + 1] - times[i]) * (bar - i)
 
 
 def _automate(decks, transitions):
@@ -222,27 +279,27 @@ def deck_pos(D: dict, master_bar: float) -> float:
     return 0.0
 
 
-def _moves(decks, transitions, bar_s) -> list[dict]:
+def _moves(decks, transitions, times, tempo) -> list[dict]:
     """What to do on the decks and when. t = seconds into the mix; dur = how long the move takes."""
     mv = []
 
     def add(bar, deck, control, text, value=None, dur_bars=0.0, start_val=None, D=None, group=None):
-        mv.append({"t": round(bar * bar_s, 3), "bar": round(bar, 3), "deck": deck, "control": control, "text": text,
-                   "value": value, "from": start_val, "dur": round(dur_bars * bar_s, 3),
+        mv.append({"t": round(time_at(times, bar), 3), "bar": round(bar, 3), "deck": deck, "control": control, "text": text,
+                   "value": value, "from": start_val, "dur": round(time_at(times, bar + dur_bars) - time_at(times, bar), 3),
                    "deck_pos": deck_pos(D, bar) if D is not None else None, "group": group})
 
     D0 = decks[0]
-    add(0, D0["deck"], "load", f"Load “{D0['title']}” on Deck {D0['deck']}. Tempo {D0['native_bpm']:.1f} BPM → set the master to "
-        f"{round(D0['native_bpm'] * D0['ratio'], 1)} with SYNC on. EQs at 12 o'clock, fader up.", D=D0)
+    add(0, D0["deck"], "load", f"Load “{D0['title']}” on Deck {D0['deck']} ({D0['native_bpm']:g} BPM): it is the tempo master at "
+        f"{D0['native_bpm']:g} (tempo fader at 0%) with SYNC on. EQs at 12 o'clock, fader up.", D=D0)
     add(0, D0["deck"], "play", f"Press PLAY on Deck {D0['deck']}", D=D0)
     for tr in transitions:
         A, B = decks[tr["from"]], decks[tr["to"]]
         a, b = A["deck"], B["deck"]
         s, n, k = tr["at"], tr["bars"], tr["kind"]
-        prep = max(A["start"] + 1, s - max(8, math.ceil(25 / bar_s)))
+        prep = max(A["start"] + 1, s - max(8, math.ceil(25 / (240.0 / bpm_at(tempo, s)))))
         cue = "hot cue A (the saved loop)" if B["pre"] else "hot cue A (the mix-in point)"
         add(prep, b, "load",
-            f"Load “{B['title']}” on Deck {b}: SYNC on ({B['pitch_pct']:+.1f}%), fader down, LOW fully left, "
+            f"Load “{B['title']}” on Deck {b} ({B['native_bpm']:g} BPM): SYNC on (it plays at {B['pitch_pct']:+.1f}% to match), fader down, LOW fully left, "
             f"MID/HIGH at 12 o'clock, TRIM {B['trim_db'] - A['trim_db']:+.0f} dB vs Deck {a}. Jump to {cue}.", D=B, group=f"t{tr['to']}")
         if B["pre"]:
             add(s, b, "play", f"Press PLAY on Deck {b} on the downbeat: the {B['pre']['bars']}-bar loop runs "
@@ -251,6 +308,13 @@ def _moves(decks, transitions, bar_s) -> list[dict]:
             add(loop_end, b, "loop", f"Exit the loop on Deck {b} (press LOOP / RELOOP-EXIT)", value=0, D=B, group=f"t{tr['to']}")
         else:
             add(s, b, "play", f"Press PLAY on Deck {b} on the downbeat", D=B, group=f"t{tr['to']}")
+        tp = tr.get("tempo")
+        if tp:
+            p1 = (tp["to_bpm"] / A["native_bpm"] - 1) * 100
+            add(tp["from_bar"], a, "tempo", f"Ease Deck {a}'s TEMPO fader slowly from 0% to {p1:+.1f}% "
+                f"({tp['from_bpm']:g} → {tp['to_bpm']:g} BPM; {'pull it toward you' if p1 > 0 else 'push it away'}) over {tp['to_bar'] - tp['from_bar']:g} bars"
+                + (f" — Deck {b} follows on SYNC" if tp["to_bar"] > s else ""),
+                value=round(p1, 2), start_val=0.0, dur_bars=tp["to_bar"] - tp["from_bar"], D=A)
         if k == "echo_out":
             add(s, b, "fader", f"Slide Deck {b}'s fader up over {n // 2} bars", value=1.0, start_val=0.0, dur_bars=n / 2, D=B)
             add(s + n - 2, a, "low", f"Start pulling Deck {a}'s LOW down", value=KILL, start_val=0.0, dur_bars=1, D=A)

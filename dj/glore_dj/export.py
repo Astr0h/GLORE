@@ -108,13 +108,16 @@ def sheet_html(mix: dict) -> str:
                  for i, D in enumerate(plan["tracks"]))
     mv = "".join(f"<tr><td>{e(m['clock'][:-2])}</td><td>Deck {m['deck']}</td><td>{e(m['text'])}</td></tr>"
                  for m in plan["moves"])
+    def glide(t):
+        g = t.get("tempo")
+        return f"; tempo glides {g['from_bpm']:g} → {g['to_bpm']:g} BPM over {g['to_bar'] - g['from_bar']:g} bars" if g else ""
     tx = "".join(f"<li>{e(plan['tracks'][t['from']]['title'])} → {e(plan['tracks'][t['to']]['title'])}: "
-                 f"{t['kind'].replace('_', ' ')}, {t['bars']} bars — {e(t['why'])}</li>" for t in plan["transitions"])
+                 f"{t['kind'].replace('_', ' ')}, {t['bars']} bars — {e(t['why'])}{e(glide(t))}</li>" for t in plan["transitions"])
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{e(mix['name'])} – GLORE mix sheet</title>
 <style>body{{font:14px system-ui,sans-serif;margin:24px;color:#111}}table{{border-collapse:collapse;width:100%;margin:12px 0}}
 td,th{{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}}h1{{margin:0 0 4px}}
 .meta{{color:#555}}td:first-child{{font-variant-numeric:tabular-nums;white-space:nowrap}}</style></head><body>
-<h1>{e(mix['name'])}</h1><div class="meta">{plan['bpm']:g} BPM master · {_clock(plan['seconds'])} · {len(plan['tracks'])} tracks</div>
-<h2>Running order</h2><table><tr><th>#</th><th>Track</th><th>Deck</th><th>BPM</th><th>Key</th><th>Pitch</th><th>In at</th></tr>{tr}</table>
+<h1>{e(mix['name'])}</h1><div class="meta">{plan['bpm']:g} BPM to start · {_clock(plan['seconds'])} · {len(plan['tracks'])} tracks</div>
+<h2>Running order</h2><table><tr><th>#</th><th>Track</th><th>Deck</th><th>BPM</th><th>Key</th><th>Pitch at start</th><th>In at</th></tr>{tr}</table>
 <h2>Transitions</h2><ul>{tx}</ul>
 <h2>Moves</h2><table><tr><th>Time</th><th>Deck</th><th>Do this</th></tr>{mv}</table></body></html>"""

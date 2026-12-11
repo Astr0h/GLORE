@@ -200,7 +200,10 @@ class Run:
         D = {"id": uid, "title": a["title"], "deck": 1, "ratio": 1.0, "pitch_pct": 0.0, "trim_db": 0.0, "start": 0,
              "segments": segs, "length": n, "tail": post is None,
              "auto": {"fader": [[0, 1.0]], "low": [], "mid": [], "high": [], "filter": [], "echo": []}}
-        plan = {"bpm": a["bpm"], "bar_seconds": bar_s, "bars": n, "tracks": [D], "transitions": [], "moves": []}
+        from .mix import bar_times
+        tempo = [[0, 240.0 / bar_s]]          # the track's own speed: nothing is stretched
+        plan = {"bpm": a["bpm"], "bar_seconds": bar_s, "bars": n, "tracks": [D], "transitions": [], "moves": [],
+                "tempo": tempo, "bar_times": bar_times(tempo, n)}
         x, rep = render(plan, {uid: self.audio(uid)}, {uid: a}, progress=log)
         eid = new_id()
         it = self.state["library"][uid]

@@ -50,7 +50,7 @@ def test_camelot():
 def test_plan_is_phrase_aligned_and_extends_short_parts(three):
     ans = [a for a, _ in three[0]]
     p = plan_mix(ans, bars=32)
-    assert p["bpm"] == 125
+    assert p["bpm"] == 124 and p["bpm_range"] == [124, 126]      # each track at its own speed
     t0, t1, t2 = p["tracks"]
     assert t0["post"] and t0["post"]["times"] == 2            # 16-bar outro looped to cover 32 bars
     assert t1["start"] == t0["start"] + t0["length"] - 32
@@ -85,3 +85,42 @@ def test_exports(three):
     import xml.etree.ElementTree as ET
     ET.fromstring(xml)
     assert "BASS SWAP" in sheet_html(m)
+
+
+def test_tempo_glides_between_tracks_and_keeps_the_grid():
+    from glore_dj.mix import bpm_at
+    from glore_dj.render import stretch_bars
+    import scipy.signal as ss
+    S = [("intro", 16, "kh"), ("main", 32, "khcbp"), ("outro", 16, "kh")]
+    an = []
+    for i, bpm in enumerate([122, 128]):
+        x, _ = make_track(bpm, 9, True, S, seed=i)
+        a = analyse(x, title=f"G{i}")
+        a["id"] = f"g{i}"
+        an.append(a)
+    p = plan_mix(an, bars=16)
+    tr = p["transitions"][0]
+    assert tr["tempo"]["from_bpm"] == 122 and tr["tempo"]["to_bpm"] == 128
+    assert tr["tempo"]["to_bar"] == tr["at"] + tr["bars"]                  # done as the old track leaves
+    assert tr["tempo"]["to_bar"] - tr["tempo"]["from_bar"] == 48           # 6 BPM: ~8 bars per BPM
+    assert bpm_at(p["tempo"], 0) == 122 and bpm_at(p["tempo"], p["bars"]) == 128
+    assert any(m["control"] == "tempo" and "122 → 128" in m["text"] for m in p["moves"])
+    assert p["tracks"][1]["pitch_pct"] < 0                                  # deck 2 comes in synced, slowed down
+    # a steep glide on its own: every beat still on the grid
+    x, _ = make_track(124, 9, True, [("m", 40, "khcbp")], lead_in=0.0, seed=1)
+    sr = 44100
+    in_bar = 240 / 124 * sr
+    f = [1.0] * 8 + list(np.linspace(1, 1.05, 24)) + [1.05] * 8
+    y = stretch_bars(x, in_bar, f)
+    env = np.abs(ss.sosfilt(ss.butter(4, 120, "low", fs=sr, output="sos"), y.mean(0)))
+    ref = np.abs(ss.sosfilt(ss.butter(4, 120, "low", fs=sr, output="sos"), x.mean(0)))
+    w0 = ref[int(in_bar * 4) - 1500:int(in_bar * 4) + 1500]
+    bias = np.argmax(w0 > 0.3 * w0.max()) - 1500
+    outb = np.concatenate([[0], np.cumsum([in_bar / v for v in f])])
+    err = []
+    for b in range(1, 39):
+        for q in range(4):
+            i = int(outb[b] + q * in_bar / 4 / f[b])
+            w = env[i - 1500:i + 1500]
+            err.append((np.argmax(w > 0.3 * w.max()) - 1500 - bias) / sr * 1000)
+    assert np.percentile(np.abs(err), 95) < 4 and np.abs(err).max() < 8

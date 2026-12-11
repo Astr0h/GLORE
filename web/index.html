@@ -170,7 +170,7 @@ audio { width: 100%; margin-top: 10px; height: 36px; }
         <div><label>Transition length</label><div class="pills" id="barsPills"><span class="pill" data-v="16">16 bars</span><span class="pill on" data-v="32">32 bars</span></div></div>
       </div>
       <div class="grid2">
-        <div><label>Master tempo (BPM)</label><input id="mixBpm" inputmode="decimal" placeholder="auto (middle of your tracks)"></div>
+        <div><label>Tempo</label><input id="mixBpm" inputmode="decimal" placeholder="each track's own, gliding between (or type one fixed BPM)"></div>
         <div><label>Music folder on your PC (for rekordbox)</label><input id="folder" placeholder="C:/Users/seosa/Music/GLORE"></div>
       </div>
       <div class="hint">Put the same files in that folder on your PC, then import the rekordbox file: the cues and beat grids land on the right tracks.</div>
@@ -413,9 +413,9 @@ function renderMixes() {
   const M = Object.values(state.mixes || {}).sort((a, b) => b.created - a.created);
   $("#mixList").innerHTML = M.length ? M.map((m) => { const p = m.plan;
     const names = p.tracks.map((t) => esc(t.title)).join(" → ");
-    const tx = p.transitions.map((t) => t.kind.replace("_", " ")).join(", ");
+    const tx = p.transitions.map((t) => t.kind.replace("_", " ") + (t.tempo ? ` (${t.tempo.from_bpm}→${t.tempo.to_bpm} BPM glide)` : "")).join(", ");
     return `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(m.name)}</div>
-      <div class="sub"><span class="bpm">${p.bpm} BPM</span> · ${clock(m.seconds)} · ${ago(m.created)}</div></div>
+      <div class="sub"><span class="bpm">${bpmText(p)}</span> · ${clock(m.seconds)} · ${ago(m.created)}</div></div>
       <button class="btn" data-act="practice" data-id="${m.id}">Practice</button></div>
       <div class="sub" style="margin-top:8px">${names}</div><div class="hint">${esc(tx)}${p.warnings?.length ? ` · <span class="warn">${esc(p.warnings.join("; "))}</span>` : ""}</div>
       <div class="chips"><button class="ghost" data-act="play" data-path="${m.files.mp3}">▶ Listen</button>
@@ -515,6 +515,15 @@ function interp(kf, bar, dflt) {
   for (let i = 1; i < kf.length; i++) if (bar < kf[i][0]) { const [x0, y0] = kf[i - 1], [x1, y1] = kf[i]; return x1 === x0 ? y1 : y0 + (y1 - y0) * (bar - x0) / (x1 - x0); }
   return kf[kf.length - 1][1];
 }
+// the tempo map: bar <-> seconds (mixes glide between track tempos)
+function barAt(plan, t) { const T = plan.bar_times; if (!T) return t / plan.bar_seconds;
+  let lo = 0, hi = T.length - 1; if (t >= T[hi]) return hi + (t - T[hi]) / (T[hi] - T[hi - 1]);
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m; else hi = m; }
+  return lo + (t - T[lo]) / (T[lo + 1] - T[lo]); }
+function timeAt(plan, bar) { const T = plan.bar_times; if (!T) return bar * plan.bar_seconds;
+  const i = Math.max(0, Math.min(T.length - 2, Math.floor(bar))); return T[i] + (T[i + 1] - T[i]) * (bar - i); }
+function bpmAt(plan, bar) { return plan.tempo ? interp(plan.tempo, bar, plan.bpm) : plan.bpm; }
+const bpmText = (p) => p.bpm_range && p.bpm_range[0] !== p.bpm_range[1] ? `${p.bpm_range[0]}–${p.bpm_range[1]} BPM` : `${p.bpm} BPM`;
 function eqAngle(db) { return db <= KILL ? -135 : db < 0 ? -135 * (db / KILL) : Math.min(135, 135 * db / 6); }
 let P = null;
 function deckTrack(d, bar) {   // the track on (or loaded onto) deck d at this point of the mix
@@ -540,7 +549,7 @@ function lit(id, on) { const g = document.getElementById(id); if (g) g.classList
 function moveEl(m) { const c = m.control;
   if (c === "load") return `d${m.deck}-jog`;
   if (c === "play") return `d${m.deck}-play`;
-  if (["low", "mid", "high", "filter", "fader", "loop", "fx", "trim", "sync"].includes(c)) return `d${m.deck}-${c}`;
+  if (["low", "mid", "high", "filter", "fader", "loop", "fx", "trim", "sync", "tempo"].includes(c)) return `d${m.deck}-${c}`;
   return `d${m.deck}-jog`; }
 
 async function openPractice(id) {
@@ -548,7 +557,7 @@ async function openPractice(id) {
   P = { mix, plan: mix.plan, raf: 0 };
   $("#pTitle").textContent = mix.name; $("#pStage").innerHTML = drawController();
   const total = mix.seconds, tl = $("#pTL"); let h = "";
-  for (const t of mix.plan.tracks) { const l = t.start * mix.plan.bar_seconds / total * 100, w = t.length * mix.plan.bar_seconds / total * 100;
+  for (const t of mix.plan.tracks) { const t0 = timeAt(mix.plan, t.start), l = t0 / total * 100, w = (timeAt(mix.plan, t.start + t.length) - t0) / total * 100;
     h += `<div class="seg d${t.deck}" style="left:${l}%;width:${w}%" title="${esc(t.title)}"></div>`; }
   for (const m of mix.plan.moves) if (["low", "play"].includes(m.control)) h += `<div class="mk" style="left:${m.t / total * 100}%"></div>`;
   tl.innerHTML = h + `<div class="ph" id="pPh"></div>`;
@@ -562,8 +571,9 @@ async function openPractice(id) {
 function closePractice() { if (P) cancelAnimationFrame(P.raf); $("#pAudio").pause(); $("#practice").classList.remove("on"); P = null; }
 function tick() {
   if (!P) return;
-  const au = $("#pAudio"), t = au.currentTime || 0, plan = P.plan, bar = t / plan.bar_seconds, lead = +$("#pLead").value;
-  $("#pClock").textContent = `${clock(t)} / ${clock(P.mix.seconds)} · ${plan.bpm} BPM · bar ${Math.floor(bar) + 1}`;
+  const au = $("#pAudio"), t = au.currentTime || 0, plan = P.plan, bar = barAt(plan, t), lead = +$("#pLead").value;
+  const bpm = bpmAt(plan, bar);
+  $("#pClock").textContent = `${clock(t)} / ${clock(P.mix.seconds)} · ${bpm.toFixed(1)} BPM · bar ${Math.floor(bar) + 1}`;
   $("#pPh") && ($("#pPh").style.left = (t / P.mix.seconds * 100) + "%");
   for (const d of [1, 2]) {
     const dt = deckTrack(d, bar), A = dt?.t.auto;
@@ -571,7 +581,8 @@ function tick() {
     setKnob(`d${d}-high`, eqAngle(v("high", 0))); setKnob(`d${d}-mid`, eqAngle(v("mid", 0))); setKnob(`d${d}-low`, eqAngle(v("low", 0)));
     setKnob(`d${d}-filter`, 135 * v("filter", 0)); setKnob(`d${d}-trim`, dt ? Math.max(-135, Math.min(135, dt.t.trim_db * 9)) : 0);
     setFader(`d${d}-fader`, dt ? (dt.live ? v("fader", 1) : 0) : 0);
-    setFader(`d${d}-tempo`, dt ? 0.5 - Math.max(-0.5, Math.min(0.5, dt.t.pitch_pct / 16)) : 0.5);
+    const pitch = dt ? (bpmAt(plan, dt.live ? bar : dt.t.start) / dt.t.native_bpm - 1) * 100 : 0;
+    setFader(`d${d}-tempo`, 0.5 - Math.max(-0.5, Math.min(0.5, -pitch / 16)));   // like most controllers: pull down = faster
     const playing = dt && dt.live && !au.paused; lit(`d${d}-play`, dt && dt.live); lit(`d${d}-sync`, !!dt);
     const echo = dt && (A.echo || []).some(([a, b]) => bar >= a && bar < b); lit(`d${d}-fx`, echo);
     const inLoop = dt && dt.live && (() => { let rel = bar - dt.t.start, acc = 0; for (const s of dt.t.segments) { if (rel < acc + s.bars) return s.loop; acc += s.bars; } return false; })();
@@ -580,7 +591,7 @@ function tick() {
       const pos = dt ? deckPos(dt.t, dt.live ? bar : dt.t.start) : 0; sp.style.transform = `rotate(${(pos * 200) % 360}deg)`;
       jog.querySelector(".jt").textContent = dt ? clock(pos) : ""; }
     $(`#pD${d}`).textContent = dt ? dt.t.title : "–";
-    $(`#pD${d}s`).textContent = dt ? `${dt.live ? (playing ? "playing" : "paused") : "loaded"} · ${clock(deckPos(dt.t, dt.live ? bar : dt.t.start))} · ${dt.t.pitch_pct >= 0 ? "+" : ""}${dt.t.pitch_pct}% · ${dt.t.camelot}` : "";
+    $(`#pD${d}s`).textContent = dt ? `${dt.live ? (playing ? "playing" : "paused") : "loaded"} · ${clock(deckPos(dt.t, dt.live ? bar : dt.t.start))} · ${pitch >= 0 ? "+" : ""}${pitch.toFixed(1)}% · ${dt.t.camelot}` : "";
   }
   setFader("xfader", 0.5);
   // the countdown: the next move, warned `lead` seconds ahead; moves with a length stay highlighted while they run

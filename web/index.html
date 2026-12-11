@@ -339,8 +339,8 @@ async function loadState() {
       try { await dispatch("status"); toast("GLORE's saved data used an older key: rebuilding it with your current key (about a minute)…"); } catch (e) { toast(e.message, true); } }
     else if (!runs.some((x) => x.status !== "completed"))
       toast("Still locked: the key typed in GLORE Web must be exactly the GLORE_WEB_KEY secret on GitHub (long-press ↻ to re-enter it)", true);
-    state = state || { library: {}, mixes: {}, edits: {}, runs: [] }; render(); return; } }
-  loadState.rekey = false;
+    state = state || { library: {}, mixes: {}, edits: {}, runs: [] }; render(); return; }
+    loadState.rekey = false; }
   else state = state || { library: {}, mixes: {}, edits: {}, runs: [] };
   uploads = uploads.filter((u) => !(state.library[u.id]) && !u.err);
   render();

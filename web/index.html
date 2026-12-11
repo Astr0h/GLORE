@@ -364,7 +364,7 @@ function renderBusy() {
 // ============================================================== views
 function show(v) { document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-  $("nav").style.display = v === "setup" ? "none" : ""; store.set("view", v); render(); }
+  $("nav").style.display = v === "setup" ? "none" : ""; if (v !== "setup") store.set("view", v); render(); }
 const lib = () => Object.values(state?.library || {}).sort((a, b) => (b.added || 0) - (a.added || 0));
 function render() { if (!state) return; renderUploads(); renderLib(); renderPick(); renderMixes(); renderRuns(); }
 
@@ -637,11 +637,15 @@ function pills(sel, key) { $(sel).onclick = (e) => { const v = e.target.dataset.
 async function connect() {
   cfg.token = $("#tok").value.trim(); cfg.key = $("#wkey").value; cfg.repo = $("#repo").value.trim() || "Astr0h/GLORE";
   if (!cfg.token || !cfg.key) return toast("Fill in the token and the key", true);
-  try { await gh(""); } catch (e) { return toast(e.message, true); }
+  const btn = $("#connectBtn"); btn.disabled = true; btn.textContent = "Connecting…";
+  try { await gh(""); }
+  catch (e) { btn.disabled = false; btn.textContent = "Connect";
+    return toast(/not found/i.test(e.message) ? `GitHub can't see ${cfg.repo} with this token: give the token access to that repository` : e.message, true); }
+  btn.disabled = false; btn.textContent = "Connect";
   store.set("token", cfg.token); store.set("key", cfg.key); store.set("repo", cfg.repo); start();
 }
 async function start() {
-  show(store.get("view", "tracks"));
+  const v = store.get("view", "tracks"); show(["tracks", "mix", "mixes"].includes(v) ? v : "tracks");
   try { await loadState(); } catch (e) { toast(e.message, true); }
   pollRuns();
 }

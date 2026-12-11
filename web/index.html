@@ -333,7 +333,14 @@ async function download(path, filename, type) {
 // ============================================================== state + runs
 async function loadState() {
   const raw = await gh(`/contents/state.json?ref=${BR.state}&t=${Date.now()}`, { accept: "application/vnd.github.raw+json", okMissing: true });
-  if (raw) { try { state = await decryptJson(raw); } catch { toast("Couldn't unlock GLORE's data: check the GLORE key", true); return; } }
+  if (raw) { try { state = await decryptJson(raw); } catch {
+    // locked with another key (the key was changed): ask the cloud to rebuild it with the current one
+    if (!loadState.rekey) { loadState.rekey = true;
+      try { await dispatch("status"); toast("GLORE's saved data used an older key: rebuilding it with your current key (about a minute)…"); } catch (e) { toast(e.message, true); } }
+    else if (!runs.some((x) => x.status !== "completed"))
+      toast("Still locked: the key typed in GLORE Web must be exactly the GLORE_WEB_KEY secret on GitHub (long-press ↻ to re-enter it)", true);
+    state = state || { library: {}, mixes: {}, edits: {}, runs: [] }; render(); return; } }
+  loadState.rekey = false;
   else state = state || { library: {}, mixes: {}, edits: {}, runs: [] };
   uploads = uploads.filter((u) => !(state.library[u.id]) && !u.err);
   render();

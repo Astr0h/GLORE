@@ -51,13 +51,23 @@ class Run:
         self.key = key
         self.state_tip = self.g.tip(STATE)
         files = self.g.files(self.state_tip)
-        self.state = store.decrypt_json(self.g.read(files["state.json"]).decode(), key) if "state.json" in files \
-            else store.empty_state()
+        self.state = self._read_state(files)
         self.media_add: dict[str, bytes] = {}
         self.media_remove: set[str] = set()
         self.upload_remove: set[str] = set()
         self.tmp = Path(tempfile.mkdtemp(prefix="glore-"))
         self._uploads = None
+
+    def _read_state(self, files: dict) -> dict:
+        if "state.json" not in files:
+            return store.empty_state()
+        try:
+            return store.decrypt_json(self.g.read(files["state.json"]).decode(), self.key)
+        except Exception:
+            # the GLORE key changed since it was written: start a fresh one (tracks get re-analysed from the uploads)
+            log("the saved state was locked with a different GLORE key: starting a fresh one")
+            self.rekeyed = True
+            return store.empty_state()
 
     # ---- uploads
     def uploads(self) -> dict[str, dict]:
@@ -116,7 +126,13 @@ class Run:
             log(f"listening to {it['filename']}")
             t0 = time.time()
             try:
-                a = analyse(self.audio(uid), title=it["title"])
+                try:
+                    x = self.audio(uid)
+                except Exception as e:
+                    if "InvalidTag" in type(e).__name__ or "decrypt" in str(e).lower():
+                        raise RuntimeError("this upload was encrypted with a different GLORE key: delete it and upload it again")
+                    raise
+                a = analyse(x, title=it["title"])
                 it.update(status="ready", analysis=a)
                 log(f"  {a['bpm']:g} BPM · {a['key']} ({a['camelot']}) · {a['bars']} bars · intro {a['intro_end']} · "
                     f"outro from {a['outro_start']} · {time.time() - t0:.0f}s")
@@ -264,8 +280,7 @@ class Run:
         for _ in range(6):
             tip = self.g.tip(STATE)
             files = self.g.files(tip)
-            theirs = store.decrypt_json(self.g.read(files["state.json"]).decode(), self.key) if "state.json" in files \
-                else store.empty_state()
+            theirs = self._read_state(files)
             merged = store.merge_state(self.state, theirs) if tip != self.state_tip else {**self.state, "updated": time.time()}
             if self.g.write(STATE, tip, {"state.json": store.encrypt_json(merged, self.key).encode()}, set(), "GLORE state"):
                 self.state = merged

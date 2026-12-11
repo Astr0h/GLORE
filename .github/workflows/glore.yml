@@ -1,0 +1,56 @@
+# GLORE v2 (DJ): analyses your tracks and builds mixes on a free GitHub runner. No GPU, no other accounts.
+run-name: "GLORE ${{ inputs.command }}"
+# GLORE Web starts these runs; you can also run one from the Actions tab.
+# Needs one repo secret: GLORE_WEB_KEY (the key you type into GLORE Web; it encrypts everything).
+name: GLORE
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "sync | mix | extend | delete | rename | status"
+        required: true
+        default: sync
+      ids:
+        description: "delete / rename: ids, comma separated"
+        required: false
+        default: ""
+      name:
+        description: "rename: the new name"
+        required: false
+        default: ""
+      spec:
+        description: "mix / extend: JSON, e.g. {\"name\":\"Friday\",\"ids\":[\"a\",\"b\"],\"bars\":32,\"order\":\"auto\"}"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # the encrypted glore-v2-* branches
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: dj
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: dj/requirements.txt
+      - run: pip install --quiet -r requirements.txt
+      - name: Run
+        env:
+          GLORE_WEB_KEY: ${{ secrets.GLORE_WEB_KEY }}
+          GLORE_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          CMD: ${{ inputs.command }}
+          IDS: ${{ inputs.ids }}
+          NAME: ${{ inputs.name }}
+          SPEC: ${{ inputs.spec }}
+        run: |
+          set -eo pipefail
+          printf '%s' "$SPEC" > "$RUNNER_TEMP/spec.json"
+          python -m glore_dj.cli "$CMD" --spec "$RUNNER_TEMP/spec.json" --ids "$IDS" --name "$NAME"

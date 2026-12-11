@@ -1,0 +1,8 @@
+numpy>=1.26
+scipy>=1.11
+librosa>=0.10.2
+soundfile>=0.12
+pedalboard>=0.9.8
+cryptography>=42
+imageio-ffmpeg>=0.5
+pytest>=8

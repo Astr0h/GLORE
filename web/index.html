@@ -3,982 +3,641 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0908">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>GLORE</title>
+<meta name="theme-color" content="#0b0b0e">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>GLORE</title>
 <style>
 :root {
-  --bg: #0a0908; --panel: #121110; --panel-2: #1a1816; --panel-3: #22201d;
-  --line: rgba(255,240,225,.07); --line-strong: rgba(255,240,225,.13);
-  --text: #f4efe9; --dim: #8c847b; --faint: #5a544e;
-  --accent: #ff8f3d; --accent-hi: #ffa45e; --accent-ink: #1a0b00;
-  --accent-soft: rgba(255,143,61,.13); --accent-glow: rgba(255,143,61,.35);
-  --second: #efe3d0; --danger: #ff5a4e; --ok: #7bd88f; --warn: #ffb547;
-  --r: 14px;
+  --bg: #0b0b0e; --panel: #141419; --panel2: #1b1b22; --line: #2a2a34; --text: #ececf1; --dim: #8d8d9c;
+  --accent: #c8ff3c; --d1: #3fd0ff; --d2: #ff5c93; --warn: #ffb547; --err: #ff5d5d;
+  --r: 14px; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, system-ui, sans-serif; }
-body { min-height: 100vh; background: radial-gradient(1200px 500px at 50% -200px, rgba(255,143,61,.08), transparent 70%), var(--bg);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
-.mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; }
-.dim { color: var(--dim); } .faint { color: var(--faint); }
-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 18px;
-  background: rgba(10,9,8,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-.logo { font-weight: 600; letter-spacing: .32em; font-size: 15px; }
-.logo i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 3px;
-  box-shadow: 0 0 10px var(--accent-glow); vertical-align: middle; font-style: normal; }
-.spacer { flex: 1; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--panel-2);
-  border: 1px solid var(--line); font-size: 12px; color: var(--dim); white-space: nowrap; }
-.chip b { color: var(--text); font-weight: 600; }
-.chip.live { color: var(--accent); border-color: rgba(255,143,61,.3); background: var(--accent-soft); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); animation: pulse 1.6s infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
-main { max-width: 760px; margin: 0 auto; padding: 18px; }
-h2 { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 26px 2px 10px; }
-h2:first-child { margin-top: 4px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
-.card.hl { border-color: rgba(255,143,61,.28); box-shadow: 0 0 0 1px rgba(255,143,61,.06), 0 10px 40px -20px var(--accent-glow); }
-label { display: block; font-size: 12px; color: var(--dim); margin: 12px 0 6px; font-weight: 500; }
-label:first-child { margin-top: 0; }
-input, select, textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong);
-  border-radius: 10px; padding: 11px 12px; font: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
-textarea { min-height: 92px; resize: vertical; }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-input[type=range] { padding: 0; height: 28px; background: none; border: 0; accent-color: var(--accent); }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-button { font: inherit; font-weight: 600; border: 0; border-radius: 11px; padding: 12px 16px; cursor: pointer; transition: transform .08s, background .15s, opacity .15s; }
-button:active { transform: scale(.98); }
-button:disabled { opacity: .45; cursor: default; }
-.btn { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 22px -8px var(--accent-glow); }
-.btn:hover:not(:disabled) { background: var(--accent-hi); }
-.btn.wide { width: 100%; margin-top: 16px; padding: 14px; font-size: 16px; }
-.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong); }
-.ghost:hover:not(:disabled) { border-color: var(--accent); }
-.danger { background: rgba(255,90,78,.12); color: var(--danger); border: 1px solid rgba(255,90,78,.3); }
-.small { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
-.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; }
-.toggle input { width: 44px; height: 26px; appearance: none; -webkit-appearance: none; border-radius: 99px; background: var(--panel-3);
-  border: 1px solid var(--line-strong); position: relative; padding: 0; cursor: pointer; flex: none; }
-.toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--dim); transition: .18s; }
-.toggle input:checked { background: var(--accent-soft); border-color: var(--accent); }
-.toggle input:checked::after { left: 20px; background: var(--accent); }
-.val { float: right; color: var(--text); font-family: "JetBrains Mono", monospace; font-size: 12px; }
-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; gap: 4px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(14,13,12,.92); backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
-nav button { flex: 1; max-width: 140px; background: none; color: var(--dim); padding: 8px 4px; display: flex; flex-direction: column;
-  align-items: center; gap: 3px; font-size: 11px; font-weight: 500; border-radius: 10px; }
-nav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-nav button.on { color: var(--accent); background: var(--accent-soft); }
-.view { display: none; } .view.on { display: block; animation: in .2s ease; }
-@keyframes in { from { opacity: 0; transform: translateY(4px); } }
-.take { display: grid; gap: 8px; }
-.take + .take { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.take-top { display: flex; align-items: baseline; gap: 10px; }
-.take-top b { font-weight: 600; } .take-top .spacer { flex: 1; }
-audio { width: 100%; height: 40px; border-radius: 10px; color-scheme: dark; }
-.cap { font-size: 13px; color: var(--dim); line-height: 1.5; }
-.bar { height: 6px; border-radius: 99px; background: var(--panel-3); overflow: hidden; margin: 10px 0 6px; }
-.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hi)); border-radius: 99px; transition: width .5s; }
-.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.kv:last-child { border-bottom: 0; } .kv span:first-child { color: var(--dim); }
-.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
-.status.done { color: var(--ok); } .status.error, .status.failure { color: var(--danger); }
-.status.running, .status.training, .status.generating, .status.setup, .status.preprocessing, .status.labelling,
-.status.queued, .status.in_progress, .status.starting { color: var(--accent); }
-.empty { text-align: center; color: var(--dim); padding: 30px 10px; font-size: 14px; }
-.hint { font-size: 12px; color: var(--faint); margin-top: 8px; line-height: 1.5; }
-.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
-  background: var(--panel-3); border: 1px solid var(--line-strong); color: var(--text); padding: 11px 16px; border-radius: 12px;
-  font-size: 14px; opacity: 0; pointer-events: none; transition: .25s; max-width: calc(100% - 32px); z-index: 20; box-shadow: 0 14px 40px rgba(0,0,0,.5); }
-.toast.on { opacity: 1; transform: translateX(-50%); }
-.toast.err { border-color: rgba(255,90,78,.4); color: #ffd2cd; }
-.modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); display: none;
-  align-items: flex-end; justify-content: center; padding: 16px; }
-.modal.on { display: flex; }
-.modal .card { width: 100%; max-width: 480px; margin: 0 0 env(safe-area-inset-bottom); padding: 20px; }
-.modal h3 { margin: 0 0 8px; font-size: 18px; }
-.modal p { margin: 0 0 16px; color: var(--dim); font-size: 14px; }
-.modal .acts { display: flex; gap: 10px; } .modal .acts button { flex: 1; }
-a { color: var(--accent); }
-.setup { max-width: 460px; margin: 40px auto; }
-.setup h1 { font-size: 28px; letter-spacing: .3em; font-weight: 600; margin: 0 0 6px; }
-.setup ol { padding-left: 20px; color: var(--dim); font-size: 14px; } .setup ol li { margin: 6px 0; }
-.pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.pill { padding: 7px 12px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line-strong); font-size: 13px; color: var(--dim); cursor: pointer; }
-.pill.on { background: var(--accent-soft); color: var(--accent); border-color: rgba(255,143,61,.4); }
-.drop { display: flex; align-items: center; justify-content: center; min-height: 86px; border: 1.5px dashed var(--line-strong);
-  border-radius: 12px; background: var(--panel-2); color: var(--dim); font-size: 14px; cursor: pointer; text-align: center;
-  padding: 14px; margin: 0; transition: border-color .15s, color .15s; }
-.drop:hover, .drop.has { border-color: var(--accent); color: var(--text); }
-.beat-link { font-size: 12px; }
-#v-song.producer .c-only, #v-song:not(.producer) .p-only { display: none; }
-.notes { font-size: 13px; color: var(--dim); margin: 2px 0 10px; line-height: 1.45; }
-.notes b { color: var(--text); font-weight: 600; }
-.links { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; align-items: center; }
-.links button, .links a.btnlink { padding: 6px 10px; font-size: 12px; border-radius: 8px; font-weight: 500; }
-.playbtn { width: 100%; padding: 11px; border-radius: 10px; font-weight: 600; }
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: 12px; margin-bottom: 4px; }
-.seg span { text-align: center; padding: 8px; border-radius: 9px; font-size: 13px; color: var(--dim); cursor: pointer; font-weight: 500; }
-.seg span.on { background: var(--panel-3); color: var(--text); box-shadow: 0 1px 0 var(--line-strong) inset; }
-.item { display: grid; gap: 8px; }
-.item + .item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.item-top { display: flex; align-items: center; gap: 8px; }
-.item-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--dim); white-space: nowrap; flex: none; }
-.tag.vocal { color: var(--accent); border-color: rgba(255,143,61,.35); }
-.tag.chops { color: var(--second); }
-.meta { font-size: 12px; color: var(--faint); font-family: "JetBrains Mono", monospace; }
-.acts-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.acts-row button { padding: 6px 10px; font-size: 12px; border-radius: 8px; font-weight: 500; }
-.acts-row .use { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(255,143,61,.35); }
-.working { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent); }
-.pending { font-size: 13px; }
-.pending .err { color: var(--danger); }
-.sheet .card { max-height: 86vh; overflow: auto; }
-nav button { max-width: 120px; padding: 8px 2px; }
-@media (min-width: 700px) { main { padding: 26px; } }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 18px 10px; }
+.logo { font-weight: 800; letter-spacing: .18em; font-size: 18px; }
+.logo b { color: var(--accent); }
+.tag { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; }
+header .sp { flex: 1; }
+.iconbtn { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 10px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; }
+main { max-width: 980px; margin: 0 auto; padding: 4px 16px 24px; }
+section.view { display: none; } section.view.on { display: block; }
+h2 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 22px 2px 10px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.title { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { color: var(--dim); font-size: 13px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button { font: inherit; cursor: pointer; }
+.btn { background: var(--accent); color: #111; border: 0; border-radius: 11px; padding: 11px 16px; font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.ghost.danger { color: var(--err); }
+.ghost:disabled { opacity: .5; }
+input, select { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+label { display: block; font-size: 12px; color: var(--dim); margin: 10px 2px 5px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--line); background: var(--panel2); color: var(--dim); border-radius: 99px; padding: 7px 12px; font-size: 13px; cursor: pointer; user-select: none; }
+.pill.on { color: #111; background: var(--accent); border-color: var(--accent); font-weight: 650; }
+.key { font: 700 12px var(--mono); border-radius: 7px; padding: 3px 6px; color: #111; min-width: 34px; text-align: center; }
+.bpm { font: 600 13px var(--mono); color: var(--text); }
+.strip { display: flex; height: 18px; gap: 1px; margin-top: 10px; border-radius: 4px; overflow: hidden; }
+.strip i { flex: 1; background: #34343f; align-self: flex-end; min-height: 2px; }
+.strip i.k { background: #5b5b6a; } .strip i.in { background: color-mix(in srgb, var(--d1) 70%, #000); } .strip i.out { background: color-mix(in srgb, var(--d2) 70%, #000); }
+.status { font-size: 12px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.1s infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+.err { color: var(--err); } .warn { color: var(--warn); }
+.num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--mono); border: 1px solid var(--line); color: var(--dim); flex: none; }
+.num.on { background: var(--accent); color: #111; border-color: var(--accent); }
+.pick { cursor: pointer; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(11,11,14,.92); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
+nav button { flex: 1; background: none; border: 0; color: var(--dim); padding: 8px 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+nav button.on { color: var(--accent); }
+nav svg { display: block; margin: 0 auto 3px; width: 22px; height: 22px; }
+.toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; transition: .25s;
+         background: #24242c; border: 1px solid var(--line); padding: 10px 14px; border-radius: 12px; z-index: 30; max-width: 90vw; font-size: 14px; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); } .toast.err { border-color: var(--err); }
+.empty { color: var(--dim); text-align: center; padding: 28px 10px; border: 1px dashed var(--line); border-radius: var(--r); }
+.bar { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; } .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.drop { border: 1px dashed #3a3a46; border-radius: var(--r); padding: 18px; text-align: center; color: var(--dim); cursor: pointer; }
+.drop b { color: var(--text); }
+.hint { font-size: 12px; color: var(--dim); margin-top: 8px; }
+audio { width: 100%; margin-top: 10px; height: 36px; }
+.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+.sheet.on { display: flex; }
+.sheet .card { width: min(560px, 100%); margin: 0; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+
+/* ---------- practice */
+#practice { position: fixed; inset: 0; background: #08080a; z-index: 15; display: none; flex-direction: column; }
+#practice.on { display: flex; }
+.ptop { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 8px; }
+.ptop .grow .title { font-size: 15px; }
+.decks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px; }
+.deckinfo { border-radius: 10px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.deckinfo .lab { font: 700 11px var(--mono); letter-spacing: .1em; }
+.deckinfo.d1 .lab { color: var(--d1); } .deckinfo.d2 .lab { color: var(--d2); }
+.deckinfo .t { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.timeline { position: relative; height: 34px; margin: 10px 14px 0; background: var(--panel); border-radius: 8px; overflow: hidden; cursor: pointer; border: 1px solid var(--line); }
+.timeline .seg { position: absolute; top: 4px; height: 12px; border-radius: 3px; opacity: .85; }
+.timeline .seg.d1 { background: var(--d1); } .timeline .seg.d2 { background: var(--d2); top: 18px; }
+.timeline .ph { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+.timeline .mk { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.18); }
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6px 8px; }
+.stage svg { width: 100%; height: 100%; max-height: 62vh; }
+.count { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.count .what { font-weight: 700; font-size: 17px; min-height: 24px; }
+.count .what .dl { font: 700 12px var(--mono); padding: 2px 6px; border-radius: 6px; color: #111; margin-right: 8px; vertical-align: 2px; }
+.count .meter { height: 12px; background: #24242c; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+.count .meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+.count .meter.now i { background: #fff; }
+.count .next { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pctl { display: flex; gap: 8px; align-items: center; }
+.pctl .btn { padding: 9px 14px; }
+/* controller drawing */
+.ctl .body { fill: #121217; stroke: #2b2b35; }
+.ctl .panel { fill: #17171d; stroke: #262630; }
+.ctl text { fill: #8d8d9c; font: 600 11px system-ui, sans-serif; text-anchor: middle; letter-spacing: .06em; }
+.ctl .knob circle.k { fill: #26262f; stroke: #3a3a46; stroke-width: 2; }
+.ctl .knob line { stroke: #ececf1; stroke-width: 4; stroke-linecap: round; }
+.ctl .fad rect.track { fill: #0b0b0e; stroke: #2e2e38; }
+.ctl .fad rect.cap { fill: #d9d9e2; }
+.ctl .pad rect, .ctl .btnc circle, .ctl .btnr rect { fill: #24242d; stroke: #3a3a46; stroke-width: 2; }
+.ctl .jog circle.w { fill: #1d1d24; stroke: #33333e; stroke-width: 3; }
+.ctl .jog circle.c { fill: #121217; stroke: #2b2b35; }
+.ctl .jog line { stroke: #5b5b6a; stroke-width: 5; stroke-linecap: round; }
+.ctl .on.btnc circle, .ctl .on.btnr rect, .ctl .on.pad rect { fill: var(--lit, #c8ff3c); }
+.ctl .soon > :first-child, .ctl .soon circle.k, .ctl .soon rect.track { stroke: var(--lit) !important; stroke-width: 4 !important; animation: blink .5s steps(2) infinite; }
+.ctl .act > :first-child, .ctl .act circle.k, .ctl .act rect.track { stroke: #fff !important; stroke-width: 5 !important; filter: drop-shadow(0 0 8px var(--lit)); }
+@keyframes blink { 50% { stroke-opacity: .15; } }
+.ctl .ring { fill: none; stroke: var(--lit); stroke-width: 4; opacity: 0; }
+.ctl .soon .ring, .ctl .act .ring { opacity: 1; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">GLORE<i></i></div>
-  <div class="spacer"></div>
-  <span class="chip" id="spendChip" title="Cloud spend this month">$<b id="spend">–</b> / <span id="limit">–</span></span>
-  <button class="ghost small" id="refreshBtn" title="Ask the cloud for fresh status">↻</button>
+  <div class="logo">GLO<b>RE</b></div><span class="tag">v2 · DJ</span>
+  <div class="sp"></div>
+  <span id="busy" class="status"></span>
+  <button class="iconbtn" id="refreshBtn" title="Refresh">↻</button>
 </header>
-
 <main>
-  <!-- setup -->
+  <!-- ======================= connect -->
   <section class="view" id="v-setup">
-    <div class="setup">
-      <h1>GLORE</h1>
-      <p class="dim">Connect this device once. Nothing is stored anywhere but this browser.</p>
-      <div class="card">
-        <label>GitHub token</label>
-        <input id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
-        <label>GLORE Web key</label>
-        <input id="wkey" type="password" autocomplete="off" placeholder="the passphrase you saved as GLORE_WEB_KEY">
-        <label>Repository</label>
-        <input id="repo" value="Astr0h/GLORE">
-        <button class="btn wide" id="connectBtn">Connect</button>
-        <div class="hint">Token: GitHub → Settings → Developer settings → Fine-grained tokens → only the GLORE repo,
-          with <b>Actions: Read and write</b> and <b>Contents: Read and write</b> (uploads). The key unlocks your encrypted status file.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- song -->
-  <section class="view producer" id="v-song">
-    <div class="seg" id="modeSeg" style="margin-top:14px"><span class="on" data-m="producer">Producer</span><span data-m="classic">Classic</span></div>
-    <h2 class="p-only">Give it a vocal or a track. It produces the record.</h2>
-    <h2 class="c-only">Your vocal → a song</h2>
-    <div class="card hl">
-      <div class="seg" id="srcSeg"><span class="on" data-s="upload">Upload</span><span data-s="library">From library</span></div>
-      <div id="srcUpload">
-      <label>Audio</label>
-      <label class="drop" id="drop"><input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.aiff,.ogg" hidden>
-        <span id="fileLabel">Tap to choose a vocal or a song</span></label>
-      </div>
-      <div id="srcLibrary" style="display:none">
-        <label>From your library</label>
-        <select id="songItem"></select>
-      </div>
-      <label>What is it?</label>
-      <div class="pill-row" id="kindPills">
-        <span class="pill on" data-k="vocal">Just the vocal</span>
-        <span class="pill" data-k="song">A full song (take the vocal out)</span>
-      </div>
-      <div class="c-only">
-      <label>Sound of the beat</label>
-      <textarea id="songPrompt" placeholder="emotional UK house, warm piano chords, shuffled garage drums, deep sub bass, chopped vocal textures"></textarea>
-      </div>
-      <div class="p-only">
-      <label>What should it sound like?</label>
-      <textarea id="brief" style="min-height:110px" placeholder="e.g. dark UK garage remix, keep the hook, strip the verses back, build to a huge second drop with chopped vocals, vocoder on the bridge"></textarea>
-      <label>Style</label>
-      <div class="pill-row" id="stylePills">
-        <span class="pill on" data-v="house">House</span><span class="pill" data-v="rnb">R&amp;B / Rap</span><span class="pill" data-v="gospel">Gospel / Soul</span>
-      </div>
-      <label>Producer</label>
-      <select id="brainModel"><option value="standard">Standard (Sonnet): fast, cheaper</option><option value="deep">Deep (Fable): for tracks that matter</option></select>
-      <div class="toggle"><span>Preview<br><span class="faint" style="font-size:12px">about a minute: one build and drop, ~10–15 min to make</span></span><input type="checkbox" id="preview" checked></div>
-      </div>
-      <label>LoRA</label>
-      <select id="songLora"></select>
-      <label>LoRA strength <span class="val" id="songScaleVal">1.00</span></label>
-      <input type="range" id="songScale" min="0.2" max="1.4" step="0.05" value="1">
-      <div class="c-only">
-      <label>Instruments to add</label>
-      <div class="pill-row" id="trackPills"></div>
-      </div>
-      <div class="row">
-        <div><label>BPM <span class="faint">(blank = detect)</span></label><input id="songBpm" type="number" inputmode="decimal" placeholder="auto"></div>
-        <div><label>Key</label><select id="songKey"></select></div>
-      </div>
-      <label>Takes</label>
-      <div class="pill-row" id="songCountPills"></div>
-    </div>
-    <h2 class="c-only">Mix</h2><h2 class="p-only">Finish</h2>
+    <h2>Connect</h2>
     <div class="card">
-      <div class="c-only">
-      <label>Vocal FX</label>
-      <div class="pill-row" id="fxPills">
-        <span class="pill on" data-v="clean">Clean</span><span class="pill" data-v="airy">Airy</span>
-        <span class="pill" data-v="club">Club</span><span class="pill" data-v="none">None</span>
-      </div>
-      <div class="row">
-        <div><label>Reverb <span class="val" id="reverbVal">50</span></label><input type="range" id="reverb" min="0" max="1" step="0.05" value="0.5"></div>
-        <div><label>Delay <span class="val" id="delayVal">50</span></label><input type="range" id="delay" min="0" max="1" step="0.05" value="0.5"></div>
-      </div>
-      <label>Vocal chops</label>
-      <div class="pill-row" id="chopPills">
-        <span class="pill on" data-v="">None</span><span class="pill" data-v="house">House</span>
-        <span class="pill" data-v="rnb">R&amp;B / Rap</span><span class="pill" data-v="gospel">Gospel / Soul</span>
-      </div>
-      <div class="row">
-        <div><label>Chop amount <span class="val" id="chopDenVal">1.0×</span></label><input type="range" id="chopDen" min="0.4" max="2" step="0.1" value="1"></div>
-        <div><label>Vocal level <span class="val" id="vocDbVal">0 dB</span></label><input type="range" id="vocDb" min="-6" max="6" step="0.5" value="0"></div>
-      </div>
-      <div class="toggle"><span>Arrange it like a record<br><span class="faint" style="font-size:12px">adds an intro, drops after the chorus and an outro</span></span><input type="checkbox" id="structure" checked></div>
-      <label>AI vocal textures <span class="val" id="aiVoxVal">-9 dB</span></label>
-      <input type="range" id="aiVox" min="-25" max="0" step="1" value="-9">
-      <div class="hint" style="margin-top:4px">The model's own chops and ad-libs, kept low and only in the gaps of your vocal. All the way left = off.</div>
-      </div>
-      <label>Master like</label>
-      <select id="masterRef"></select>
-      <div class="hint">Every take comes with the full song, the beat on its own, and a stems ZIP of every track for Ableton.</div>
-      <button class="btn wide" id="songBtn">Produce it</button>
-      <div class="hint c-only">Your file is encrypted on this device before upload. The beat is written while the model hears your vocal; then your real vocal goes on top. About 10–20 minutes.</div>
-      <div class="hint p-only">GLORE listens to the song, the producer plans the whole arrangement from your words (sections, chops, effects, builds and drops), the instrumental is built around it, then the producer checks its own mix and fixes what's off. About 20–40 minutes.</div>
-      <div class="bar" id="upBar" style="display:none"><i style="width:0%"></i></div>
+      <div class="sub">GLORE runs on free GitHub runners in your repo. Everything it stores there is encrypted with your GLORE key.</div>
+      <label>GitHub token (fine-grained: Contents + Actions read/write on the repo)</label>
+      <input id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
+      <label>GLORE key (the GLORE_WEB_KEY secret)</label>
+      <input id="wkey" type="password" autocomplete="off">
+      <label>Repository</label>
+      <input id="repo" placeholder="Astr0h/GLORE">
+      <div style="margin-top:14px"><button class="btn" id="connectBtn">Connect</button></div>
     </div>
   </section>
 
-  <!-- library -->
-  <section class="view" id="v-library">
-    <h2>Add to your library</h2>
-    <div class="card hl">
-      <div class="seg" id="addSeg"><span class="on" data-s="file">File</span><span data-s="link">Link</span></div>
-      <div id="addFile">
-        <label class="drop" id="libDrop" style="margin-top:12px"><input type="file" id="libFile" accept="audio/*,.wav,.mp3,.m4a,.flac,.aiff,.ogg" hidden>
-          <span id="libFileLabel">Tap to choose audio</span></label>
-      </div>
-      <div id="addLink" style="display:none">
-        <label>Link</label>
-        <input id="linkUrl" type="url" inputmode="url" placeholder="SoundCloud, YouTube, Spotify or Apple Music link">
-        <div class="hint">SoundCloud downloads straight away. YouTube blocks cloud servers, so YouTube, Spotify and Apple links wait for GLORE on your PC, which downloads them at home.</div>
-      </div>
-      <label>What is it?</label>
-      <div class="pill-row" id="libKind">
-        <span class="pill on" data-k="song">Full song</span><span class="pill" data-k="vocal">Vocal</span>
-        <span class="pill" data-k="beat">Beat</span><span class="pill" data-k="other">Other</span>
-      </div>
-      <button class="btn wide" id="addBtn">Add</button>
-      <div class="bar" id="libBar" style="display:none"><i style="width:0%"></i></div>
-    </div>
-    <div id="libWorking"></div>
-    <h2>Library</h2>
-    <div class="pill-row" id="libFilter" style="margin-bottom:10px">
-      <span class="pill on" data-f="">All</span><span class="pill" data-f="vocal">Vocals</span><span class="pill" data-f="song">Songs</span>
-      <span class="pill" data-f="beat">Beats</span><span class="pill" data-f="stem">Stems</span><span class="pill" data-f="chops">Chops</span>
-    </div>
-    <div class="card" id="libList"></div>
+  <!-- ======================= tracks -->
+  <section class="view" id="v-tracks">
+    <h2>Tracks</h2>
+    <div class="drop" id="drop"><b>Add tracks</b> — MP3, WAV, FLAC, AIFF (up to 70 MB each)<input type="file" id="file" accept="audio/*,.flac,.aiff,.aif" multiple hidden></div>
+    <div id="uploads"></div>
+    <div id="lib" style="margin-top:12px"></div>
   </section>
 
-  <!-- create -->
-  <section class="view" id="v-create">
-    <h2>New takes</h2>
-    <div class="card hl">
-      <label>Prompt</label>
-      <textarea id="prompt" placeholder="emotional UK house, chopped vocal samples, warm piano chords, shuffled drums, deep sub bass"></textarea>
-      <label>LoRA</label>
-      <select id="lora"></select>
-      <label>LoRA strength <span class="val" id="scaleVal">1.00</span></label>
-      <input type="range" id="scale" min="0.2" max="1.4" step="0.05" value="1">
-      <div class="row3">
-        <div><label>BPM</label><input id="bpm" type="number" inputmode="numeric" value="126" min="60" max="200"></div>
-        <div><label>Key</label><select id="key"></select></div>
-        <div><label>Length</label><select id="len"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="180">3 min</option></select></div>
-      </div>
-      <label>Takes</label>
-      <div class="pill-row" id="countPills"></div>
-      <div class="toggle"><span>Song planner writes the full description</span><input type="checkbox" id="rewrite" checked></div>
-      <button class="btn wide" id="genBtn">Generate</button>
-      <div class="hint" id="genHint">Runs on the cloud GPU. A batch takes about 10–15 minutes including start-up.</div>
-    </div>
-    <div id="pendingGen"></div>
-  </section>
-
-  <!-- takes -->
-  <section class="view" id="v-takes">
-    <h2>Takes</h2>
-    <div id="takesList"></div>
-  </section>
-
-  <!-- train -->
-  <section class="view" id="v-train">
-    <h2>Training</h2>
-    <div id="trainList"></div>
-    <h2>Start a run</h2>
+  <!-- ======================= new mix -->
+  <section class="view" id="v-mix">
+    <h2>New mix</h2>
     <div class="card">
-      <div class="row">
-        <div><label>Model</label><select id="variant">
-          <option value="xl_sft">XL-SFT (best)</option><option value="sft">SFT</option><option value="turbo">Turbo (fast)</option></select></div>
-        <div><label>Pack</label><select id="pack"><option value="house">House</option></select></div>
+      <div class="sub">Tap tracks in the order you want them played (or let GLORE order them by key and tempo).</div>
+      <div id="pickList" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <label>Name</label><input id="mixName" placeholder="Friday warm-up">
+      <div class="grid2">
+        <div><label>Order</label><div class="pills" id="orderPills"><span class="pill on" data-v="given">As picked</span><span class="pill" data-v="auto">By key + tempo</span></div></div>
+        <div><label>Transition length</label><div class="pills" id="barsPills"><span class="pill" data-v="16">16 bars</span><span class="pill on" data-v="32">32 bars</span></div></div>
       </div>
-      <div class="row">
-        <div><label>Epochs</label><input id="epochs" type="number" inputmode="numeric" value="200" min="10" max="2000"></div>
-        <div><label>Checkpoint every</label><input id="saveEvery" type="number" inputmode="numeric" value="50" min="10"></div>
+      <div class="grid2">
+        <div><label>Master tempo (BPM)</label><input id="mixBpm" inputmode="decimal" placeholder="auto (middle of your tracks)"></div>
+        <div><label>Music folder on your PC (for rekordbox)</label><input id="folder" placeholder="C:/Users/seosa/Music/GLORE"></div>
       </div>
-      <button class="btn wide" id="trainBtn">Train</button>
-      <div class="hint">Uses the tracks and captions already on your cloud volume. The GPU shuts itself off when done.</div>
+      <div class="hint">Put the same files in that folder on your PC, then import the rekordbox file: the cues and beat grids land on the right tracks.</div>
+      <div style="margin-top:14px" class="row"><button class="btn" id="mixBtn">Build mix</button><span class="sub" id="mixInfo"></span></div>
     </div>
   </section>
 
-  <!-- cloud -->
-  <section class="view" id="v-cloud">
-    <h2>Cloud</h2>
-    <div class="card" id="cloudCard"></div>
-    <div class="card">
-      <div class="kv"><span>Status file updated</span><span id="updated">–</span></div>
-      <div class="kv"><span>Recent cloud actions</span><span></span></div>
-      <div id="runsList" class="mono dim" style="margin-top:6px"></div>
-      <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap">
-        <button class="ghost small" id="checkBtn">Connection check</button>
-        <button class="danger small" id="stopBtn">Stop all GPUs</button>
-        <button class="ghost small" id="logoutBtn">Disconnect this device</button>
-      </div>
-    </div>
+  <!-- ======================= mixes -->
+  <section class="view" id="v-mixes">
+    <h2>Mixes</h2><div id="mixList"></div>
+    <h2>Extended versions</h2><div id="editList"></div>
+    <h2>Recent runs</h2><div id="runList"></div>
   </section>
 </main>
 
-<nav id="nav">
-  <button data-v="song" class="on"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>Song</button>
-  <button data-v="library"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16"/><path d="M14 4.5l5.5 15"/></svg>Library</button>
-  <button data-v="create"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Create</button>
-  <button data-v="takes"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Takes</button>
-  <button data-v="train"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Train</button>
-  <button data-v="cloud"><svg viewBox="0 0 24 24"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3 3 0 0 0 6 19z"/></svg>Cloud</button>
+<nav>
+  <button data-v="tracks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Tracks</button>
+  <button data-v="mix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M4 17h10M18 4v6M18 14v6M15 7h6M15 17h6"/></svg>New mix</button>
+  <button data-v="mixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Mixes</button>
 </nav>
 
+<!-- ======================= practice -->
+<div id="practice">
+  <div class="ptop">
+    <button class="iconbtn" id="pClose">✕</button>
+    <div class="grow"><div class="title" id="pTitle"></div><div class="sub mono" id="pClock">0:00</div></div>
+    <div class="pctl">
+      <select id="pLead" style="width:auto;padding:7px 8px" title="Warning before each move"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="8">8 s</option></select>
+      <button class="btn" id="pPlay">▶</button>
+    </div>
+  </div>
+  <div class="decks"><div class="deckinfo d1"><div class="lab">DECK 1</div><div class="t" id="pD1">–</div><div class="sub mono" id="pD1s"></div></div>
+    <div class="deckinfo d2"><div class="lab">DECK 2</div><div class="t" id="pD2">–</div><div class="sub mono" id="pD2s"></div></div></div>
+  <div class="timeline" id="pTL"></div>
+  <div class="stage" id="pStage"></div>
+  <div class="count">
+    <div class="what" id="pWhat">Press ▶ to start</div>
+    <div class="meter" id="pMeter"><i></i></div>
+    <div class="next" id="pNext"></div>
+  </div>
+  <audio id="pAudio" preload="auto"></audio>
+</div>
+
+<div class="sheet" id="sheet"><div class="card" id="sheetBody"></div></div>
 <div class="toast" id="toast"></div>
-<div class="modal sheet" id="sheet"><div class="card"><h3 id="sTitle"></h3><div id="sBody"></div>
-  <div class="acts" style="margin-top:18px"><button class="ghost" id="sNo">Cancel</button><button class="btn" id="sYes">Run</button></div></div></div>
-<div class="modal" id="modal"><div class="card"><h3 id="mTitle"></h3><p id="mText"></p>
-  <div class="acts"><button class="ghost" id="mNo">Cancel</button><button class="btn" id="mYes">OK</button></div></div></div>
 
 <script>
 "use strict";
-const $ = (s) => document.querySelector(s);
-const WF = "glore-cloud.yml";
-const store = { get(k, d) { try { const v = localStorage.getItem("glore." + k); return v === null ? d : v; } catch { return d; } },
-                set(k, v) { try { localStorage.setItem("glore." + k, v); } catch {} },
-                del(k) { try { localStorage.removeItem("glore." + k); } catch {} } };
-let cfg = { token: store.get("token", ""), key: store.get("key", ""), repo: store.get("repo", "Astr0h/GLORE"),
-            ref: store.get("ref", "") };
-let state = null, runs = [], lastDispatch = 0, takesCount = 2;
-
-// ------------------------------------------------------------- helpers
-function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = "toast on" + (err ? " err" : "");
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "toast", 3600); }
-function ask(title, text, yes = "OK") { return new Promise((res) => {
-  $("#mTitle").textContent = title; $("#mText").textContent = text; $("#mYes").textContent = yes; $("#modal").classList.add("on");
-  const done = (v) => { $("#modal").classList.remove("on"); $("#mYes").onclick = $("#mNo").onclick = null; res(v); };
-  $("#mYes").onclick = () => done(true); $("#mNo").onclick = () => done(false); }); }
+// ============================================================== basics
+const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function ago(t) { if (!t) return "–"; const s = Math.max(0, Date.now() / 1000 - t);
-  return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; }
-function dur(s) { if (!s) return ""; s = Math.round(s); return s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}m` : `${Math.max(1, Math.round(s / 60))} min`; }
+const store = { get: (k, d) => { try { const v = localStorage.getItem("glore2:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                set: (k, v) => localStorage.setItem("glore2:" + k, JSON.stringify(v)), del: (k) => localStorage.removeItem("glore2:" + k) };
+const cfg = { token: store.get("token", ""), key: store.get("key", ""), repo: store.get("repo", "Astr0h/GLORE") };
+const WF = "glore.yml", BR = { up: "glore-v2-uploads", media: "glore-v2-media", state: "glore-v2-state" };
+let state = null, runs = [], lastDispatch = 0, uploads = [];
+function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = "toast on" + (err ? " err" : "");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = "toast", err ? 6000 : 3200); }
+const clock = (s) => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
+const ago = (t) => { const s = Date.now() / 1000 - t; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => b.toString(16).padStart(2, "0")).join("");
+function camColour(c) { if (!c) return "#666"; const n = parseInt(c), hue = ((n - 1) * 30 + 200) % 360; return `hsl(${hue} 85% ${c.endsWith("B") ? 72 : 62}%)`; }
+const keyBadge = (a) => a ? `<span class="key" style="background:${camColour(a.camelot)}" title="${esc(a.key)}">${esc(a.camelot)}</span>` : "";
 
+// ============================================================== GitHub
 async function gh(path, opts = {}) {
-  const r = await fetch(`https://api.github.com/repos/${cfg.repo}${path}`, { ...opts,
-    headers: { Authorization: `Bearer ${cfg.token}`, Accept: opts.accept || "application/vnd.github+json",
-               "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? { "Content-Type": "application/json" } : {}) } });
+  const r = await fetch(`https://api.github.com/repos/${cfg.repo}${path}`, { method: opts.method || "GET", body: opts.body,
+    headers: { Authorization: `Bearer ${cfg.token}`, Accept: opts.accept || "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+               ...(opts.body ? { "Content-Type": "application/json" } : {}) }, cache: "no-store" });
   if (r.status === 401) throw new Error("GitHub refused the token");
-  if (r.status === 404 && path.includes("glore-state")) return null;
-  if (!r.ok) { let m = ""; try { m = (await r.json()).message; } catch {} throw new Error(m || `GitHub error ${r.status}`); }
+  if (!r.ok) { if (opts.okMissing && (r.status === 404 || r.status === 409)) return null;
+    let m = ""; try { m = (await r.json()).message; } catch {} const e = new Error(m || `GitHub error ${r.status}`); e.status = r.status; throw e; }
   if (opts.binary) return r.arrayBuffer();
-  return opts.accept && opts.accept.includes("raw") ? r.text() : (r.status === 204 ? null : r.json());
+  if (opts.accept && opts.accept.includes("raw")) return r.text();
+  return r.status === 204 ? null : r.json();
 }
-async function defaultRef() {
-  if (cfg.ref) return cfg.ref;
-  try { const wf = await gh(`/actions/workflows/${WF}/runs?per_page=1`); cfg.ref = wf.workflow_runs[0]?.head_branch || "main"; }
-  catch { cfg.ref = "main"; }
-  return cfg.ref;
-}
-async function dispatch(command, args = "", takes = "") {
-  const ref = await defaultRef();
+async function dispatch(command, inputs = {}) {
+  const repo = await gh("");
   await gh(`/actions/workflows/${WF}/dispatches`, { method: "POST",
-    body: JSON.stringify({ ref, inputs: { command, args, takes } }) });
-  lastDispatch = Date.now(); setTimeout(pollRuns, 4000);
+    body: JSON.stringify({ ref: repo.default_branch, inputs: { command, ids: "", name: "", spec: "", ...inputs } }) });
+  lastDispatch = Date.now(); setTimeout(pollRuns, 3500);
 }
 
-// ------------------------------------------------------------- crypto (matches cloud_cli.encrypt_state)
-const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function decrypt(env) {
+// ============================================================== crypto (matches glore_dj/store.py)
+const keyCache = new Map();
+async function aesKey(salt, iter = 200000) {
+  const id = btoa(String.fromCharCode(...salt)) + iter;
+  if (keyCache.has(id)) return keyCache.get(id);
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(cfg.key), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(env.salt), iterations: env.iter },
-    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(env.iv) }, key, b64(env.ct));
-  return JSON.parse(new TextDecoder().decode(pt));
+  const k = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  keyCache.set(id, k); return k;
 }
+async function encryptBytes(buf) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(salt), buf));
+  const out = new Uint8Array(28 + ct.length); out.set(salt); out.set(iv, 16); out.set(ct, 28); return out;
+}
+async function decryptBytes(buf) { const b = new Uint8Array(buf);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.subarray(16, 28) }, await aesKey(b.slice(0, 16)), b.subarray(28)); }
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decryptJson(text) { const env = JSON.parse(text);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(env.iv) }, await aesKey(b64d(env.salt), env.iter), b64d(env.ct));
+  return JSON.parse(new TextDecoder().decode(pt)); }
+function b64e(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
 
-// ------------------------------------------------------------- audio: encrypted files on the glore-media branch
-const mediaCache = new Map();
-async function decryptBlob(buf) {
-  const b = new Uint8Array(buf), salt = b.subarray(0, 16), iv = b.subarray(16, 28);
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(cfg.key), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 200000 }, base,
-    { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, b.subarray(28));
-}
-async function mediaUrl(name, type = "audio/mpeg") {
-  if (mediaCache.has(name)) return mediaCache.get(name);
-  const p = (async () => {
-    const buf = await gh(`/contents/${name}?ref=${(state && state.media_branch) || "glore-media"}`,
-                         { accept: "application/vnd.github.raw+json", binary: true });
-    return URL.createObjectURL(new Blob([await decryptBlob(buf)], { type }));
-  })();
-  mediaCache.set(name, p);
-  p.catch(() => mediaCache.delete(name));
-  return p;
-}
-const player = (name, label = "Play") => name
-  ? `<div class="player" data-media="${esc(name)}"><button class="ghost playbtn">▶ ${label}</button></div>`
-  : `<div class="hint">Audio appears here after the next cloud refresh (tap ↻).</div>`;
-const dl = (name, fn, label) => name ? `<button class="ghost dlbtn" data-media="${esc(name)}" data-fn="${esc(fn)}">${label}</button>` : "";
-document.addEventListener("click", async (e) => {
-  const pb = e.target.closest(".playbtn"), db = e.target.closest(".dlbtn");
-  if (!pb && !db) return;
-  const box = (pb || db), name = box.closest("[data-media]").dataset.media, old = box.textContent;
-  box.disabled = true; box.textContent = "Loading…";
-  try {
-    const url = await mediaUrl(name, db && /\.zip$/i.test(db.dataset.fn) ? "application/zip" : "audio/mpeg");
-    if (pb) {
-      const a = document.createElement("audio"); a.controls = true; a.src = url;
-      pb.parentElement.replaceChildren(a); a.play().catch(() => {});
-    } else {
-      const a = document.createElement("a"); a.href = url; a.download = db.dataset.fn; document.body.appendChild(a); a.click(); a.remove();
-      box.textContent = old; box.disabled = false;
-    }
-  } catch (err) {
-    toast(/404|Not Found/i.test(err.message) ? "That audio isn't uploaded yet: tap ↻ and try again in a minute" : err.message, true);
-    box.textContent = old; box.disabled = false;
+// ============================================================== uploads (encrypted, to the glore-v2-uploads branch)
+async function commitFiles(branch, files, message) {
+  const blobs = [];
+  for (const [path, bytes] of files) blobs.push({ path, mode: "100644", type: "blob",
+    sha: (await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: b64e(bytes), encoding: "base64" }) })).sha });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const ref = await gh(`/git/ref/heads/${branch}`, { okMissing: true });
+    const parent = ref ? ref.object.sha : null;
+    const baseTree = parent ? (await gh(`/git/commits/${parent}`)).tree.sha : null;
+    const tree = await gh("/git/trees", { method: "POST", body: JSON.stringify({ ...(baseTree ? { base_tree: baseTree } : {}), tree: blobs }) });
+    const commit = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: parent ? [parent] : [] }) });
+    try {
+      if (parent) await gh(`/git/refs/heads/${branch}`, { method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: false }) });
+      else await gh("/git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }) });
+      return;
+    } catch (e) { if (attempt === 5) throw e; await new Promise((r) => setTimeout(r, 1500 + attempt * 1000)); }   // someone else moved it: retry on top
   }
-});
-
-// ------------------------------------------------------------- data
-async function loadState() {
-  const raw = await gh(`/contents/state.json?ref=glore-state&t=${Date.now()}`, { accept: "application/vnd.github.raw+json" });
-  if (!raw) { state = null; render(); return; }
-  try { state = await decrypt(JSON.parse(raw)); }
-  catch { toast("Couldn't unlock the status file: check the GLORE Web key", true); return; }
-  render();
 }
-async function pollRuns() {
-  try { const r = await gh(`/actions/workflows/${WF}/runs?per_page=10`); runs = r.workflow_runs || []; } catch { return; }
-  const busy = runs.some((x) => x.status !== "completed");
-  if (!busy && Date.now() - lastDispatch < 30 * 60e3) await loadState();
-  renderRuns();
-}
-
-// ------------------------------------------------------------- render
-function render() {
-  $("#spend").textContent = state ? Number(state.month_spend || 0).toFixed(2) : "–";
-  $("#limit").textContent = state && state.monthly_limit ? "$" + state.monthly_limit : "–";
-  const live = state && (state.active_pods || []).length;
-  $("#spendChip").className = "chip" + (live ? " live" : "");
-  $("#updated").textContent = state ? ago(state.updated) : "never";
-  renderLoras(); renderTakes(); renderTrain(); renderCloud(); renderRuns(); renderLibrary();
-}
-function loraVariant(v) { return !v ? "xl_sft" : v.includes("xl_sft") ? "xl_sft" : v.includes("-sft-") ? "sft" : v.includes("-base-") ? "base" : "turbo"; }
-function renderLoras() {
-  fillLoras($("#lora"), "lora", () => true, "No LoRA (plain XL-SFT)");
-  fillLoras($("#songLora"), "songLora", (run) => loraVariant(run) !== "turbo", "No LoRA (plain XL-SFT)");
-}
-function fillLoras(sel, storeKey, ok, none) {
-  const keep = sel.value || store.get(storeKey, null);
-  const opts = [`<option value="">${none}</option>`];
-  const L = (state && state.loras) || {};
-  Object.keys(L).filter(ok).sort().reverse().forEach((run) => {
-    const pts = L[run].points.slice().sort((a, b) => (a === "final") - (b === "final") || parseInt(a.slice(1)) - parseInt(b.slice(1)));
-    const label = run.includes("xl_sft") ? "XL-SFT" : run.includes("-sft-") ? "SFT" : run.includes("turbo") ? "Turbo" : run;
-    pts.forEach((p) => { const v = p === "final" ? run : `${run}@${p}`;
-      opts.push(`<option value="${esc(v)}">${esc(label)} · ${p === "final" ? "final" : "epoch " + p.slice(1)} · ${esc(run.slice(0, 6))}</option>`); });
-  });
-  sel.innerHTML = opts.join("");
-  if (keep !== null && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
-  else { const xl = [...sel.options].find((o) => o.value.includes("xl_sft") && !o.value.includes("@")); if (xl) sel.value = xl.value; }
-}
-function statusBadge(phase) { const p = phase || "unknown"; return `<span class="status ${esc(p)}">${["done", "error", "stopped"].includes(p) ? "" : '<span class="dot on"></span>'}${esc(p)}</span>`; }
-function renderTakes() {
-  const jobs = ((state && state.jobs) || []).filter((j) => ["generate", "song", "produce", "produce_map"].includes(j.mode));
-  if (!jobs.length) { $("#takesList").innerHTML = `<div class="card empty">No takes yet. Make some on the Song or Create tab.</div>`; return; }
-  $("#takesList").innerHTML = jobs.map((j) => {
-    const when = new Date((j.started || 0) * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-    const tag = j.mode === "produce" || j.mode === "produce_map" ? `${esc(j.title || "Producer")}${j.bpm ? ` · ${Math.round(j.bpm)} BPM` : ""} · ` : j.mode === "song" ? `Song${j.bpm ? ` · ${Math.round(j.bpm)} BPM` : ""}${j.key ? ` · ${esc(j.key)}` : ""} · ` : "";
-    const arr = j.sections && j.sections.length ? `<div class="faint" style="font-size:12px;margin:-2px 0 8px">${
-      j.sections.map((x) => x.part === "vocal" ? "vocal" : `<span style="color:var(--accent)">${esc(x.part || x.name)}</span>`).join(" → ")}</div>` : "";
-    const by = j.producer ? (j.producer.by === "claude" ? `Produced by Claude${j.producer.verdict ? ", " + esc(j.producer.verdict) : ""}`
-      : `Built-in rules${j.producer.error ? " (AI producer unavailable: " + esc(j.producer.error).slice(0, 120) + ")" : ""}`) : "";
-    const notes = j.notes || by ? `<div class="notes">${j.notes ? esc(j.notes) : ""}${by ? `<br><b>${by}</b>` : ""}</div>` : "";
-    const head = `<div class="take-top"><span class="dim mono">${tag}${when}</span><span class="spacer"></span>${statusBadge(j.phase)}</div>`;
-    if (j.phase !== "done") return `<div class="card">${head}<div class="cap" style="margin-top:8px">${esc(j.message || "")}</div></div>`;
-    const takes = (j.takes || []).map((t) => t.mp3 ? `<div class="take">
-        <div class="take-top"><b>${esc(t.name)}</b><span class="spacer"></span><span class="faint mono">seed ${esc(t.seed ?? "")}</span></div>
-        ${player(t.media)}
-        <div class="links">${dl(t.media, t.name + ".mp3", "Save MP3")}
-          ${t.beat_media ? `<span data-media="${esc(t.beat_media)}" style="display:contents">${dl(t.beat_media, t.name + " (beat).mp3", "Beat only")}</span>` : ""}
-          ${t.zip_media ? dl(t.zip_media, t.name + " (stems).zip", "Stems ZIP (WAV)")
-            : t.zip && j.gh_run ? `<a class="ghost btnlink" style="text-decoration:none;color:var(--text)" href="https://github.com/${esc(cfg.repo)}/actions/runs/${esc(j.gh_run)}" target="_blank" rel="noopener">Stems ZIP on GitHub ↗</a>` : ""}</div>
-        ${t.mastered_to ? `<div class="faint" style="font-size:12px">Mastered like ${esc(t.mastered_to)}</div>` : ""}
-        ${t.fit != null ? `<div style="font-size:12px;color:${t.fit >= 0.57 ? "var(--ok,#5fd38d)" : "var(--danger)"}">Fits the vocal: ${Math.round(t.fit * 100)}
-          <span class="faint">(the original songs score 57–83)</span></div>` : ""}
-        ${t.planned_caption ? `<div class="cap">${esc(t.planned_caption)}</div>` : ""}</div>`
-      : `<div class="take"><b>${esc(t.name)}</b><div class="cap" style="color:var(--danger)">${esc(t.error || "failed")}</div></div>`).join("");
-    return `<div class="card">${head}<div style="margin-top:12px">${notes}${arr}${takes}</div></div>`;
-  }).join("") + `<div class="hint" style="text-align:center">Audio stays here while it's among your recent takes. Save anything you want to keep.</div>`;
-}
-function renderTrain() {
-  const jobs = ((state && state.jobs) || []).filter((j) => j.mode === "train");
-  if (!jobs.length) { $("#trainList").innerHTML = `<div class="card empty">No cloud training runs yet.</div>`; return; }
-  $("#trainList").innerHTML = jobs.slice(0, 6).map((j) => {
-    const pct = Math.round(100 * (j.phase === "done" ? 1 : (j.progress || 0)));
-    return `<div class="card ${j.phase === "training" ? "hl" : ""}">
-      <div class="take-top"><b>${j.epoch != null ? `Epoch ${j.epoch}/${j.epochs}` : "Training"}</b><span class="spacer"></span>${statusBadge(j.phase)}</div>
-      ${j.phase === "training" || j.phase === "done" ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
-      <div class="cap">${esc(j.message || "")}${j.eta_s && j.phase === "training" ? ` · about ${dur(j.eta_s)} left` : ""}</div>
-      <div class="faint mono" style="margin-top:6px">${esc(j.gpu || "")}${j.loss ? ` · loss ${Number(j.loss).toFixed(4)}` : ""} · updated ${ago(j.heartbeat)}</div>
-    </div>`;
-  }).join("");
-}
-function renderCloud() {
-  const pods = (state && state.active_pods) || [];
-  const now = Date.now() / 1000;
-  $("#cloudCard").innerHTML = (pods.length ? pods.map((p) => {
-    const hrs = (now - p.started) / 3600, cost = hrs * (p.cost_per_hr || 0);
-    return `<div class="kv"><span><span class="dot on" style="display:inline-block;margin-right:6px"></span>${esc((p.gpu || "").replace("NVIDIA ", ""))}</span>
-      <span>${dur(now - p.started)} · $${cost.toFixed(2)}</span></div>`; }).join("") : `<div class="kv"><span>GPUs running</span><span>none</span></div>`)
-    + `<div class="kv"><span>This month</span><span>$${state ? Number(state.month_spend || 0).toFixed(2) : "–"}${state && state.monthly_limit ? " of $" + state.monthly_limit : ""}</span></div>`
-    + `<div class="kv"><span>Datacenter</span><span>${esc((state && state.datacenter) || "–")}</span></div>`;
-}
-function renderRuns() {
-  const busy = runs.filter((r) => r.status !== "completed");
-  $("#refreshBtn").innerHTML = busy.length ? '<span class="dot on" style="display:inline-block"></span>' : "↻";
-  $("#runsList").innerHTML = runs.slice(0, 6).map((r) =>
-    `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><a href="${esc(r.html_url)}" target="_blank" rel="noopener">${esc(r.display_title || r.name)}</a>
-     <span class="status ${esc(r.conclusion || r.status)}">${esc(r.conclusion || r.status.replace("_", " "))}</span></div>`).join("") || "none yet";
-  const gen = busy.length && Date.now() - lastDispatch < 90 * 60e3;
-  $("#pendingGen").innerHTML = gen ? `<div class="card"><div class="take-top"><b>Working in the cloud</b><span class="spacer"></span>${statusBadge("running")}</div>
-    <div class="cap" style="margin-top:6px">The status refreshes on its own. New takes land on the Takes tab.</div></div>` : "";
+async function addFiles(list) {
+  const files = [...list].filter((f) => f.size > 0);
+  for (const f of files) {
+    if (f.size > 70 * 2 ** 20) { toast(`${f.name} is over 70 MB: export it as MP3 or FLAC`, true); continue; }
+    const u = { id: rid(), name: f.name, p: 0.05, msg: "Encrypting…" }; uploads.push(u); renderUploads();
+    try {
+      const audio = await encryptBytes(await f.arrayBuffer()); u.p = 0.3; u.msg = "Uploading…"; renderUploads();
+      const meta = await encryptBytes(new TextEncoder().encode(JSON.stringify({ filename: f.name, size: f.size, added: Date.now() / 1000 })));
+      await commitFiles(BR.up, [[`uploads/${u.id}.audio`, audio], [`uploads/${u.id}.json`, meta]], "GLORE upload (encrypted)");
+      u.p = 1; u.msg = "Uploaded — waiting to be analysed"; u.done = true;
+    } catch (e) { u.msg = e.message; u.err = true; }
+    renderUploads();
+  }
+  if (uploads.some((u) => u.done && !u.sent)) {
+    uploads.forEach((u) => { if (u.done) u.sent = true; });
+    try { await dispatch("sync"); toast("Uploaded. GLORE is listening to them (about 30 s a track)…"); } catch (e) { toast(e.message, true); }
+  }
 }
 
-// ------------------------------------------------------------- actions
-async function generate() {
-  const prompt = $("#prompt").value.trim();
-  if (!prompt) return toast("Write a prompt first", true);
-  const lora = $("#lora").value, n = takesCount, seed0 = Math.floor(Math.random() * 1e9);
-  const name = prompt.split(/[,.]/)[0].trim().slice(0, 32) || "take";
-  const takes = Array.from({ length: n }, (_, i) => ({ name: `${name} ${i + 1}`, caption: prompt, lora: lora || undefined,
-    scale: Number($("#scale").value), seed: seed0 + i, duration: Number($("#len").value), bpm: Number($("#bpm").value) || null,
-    key: $("#key").value || null, rewrite_caption: $("#rewrite").checked }));
-  store.set("lora", lora); store.set("prompt", prompt);
-  $("#genBtn").disabled = true;
-  try { await dispatch("generate", `--wait --variant ${loraVariant(lora)}`, JSON.stringify(takes)); toast(`${n} take${n > 1 ? "s" : ""} queued in the cloud`); }
-  catch (e) { toast(e.message, true); } finally { setTimeout(() => $("#genBtn").disabled = false, 3000); }
+// ============================================================== media
+const mediaCache = new Map();
+function media(path, type) {
+  if (!mediaCache.has(path)) {
+    const p = (async () => { const buf = await gh(`/contents/${path}?ref=${BR.media}`, { accept: "application/vnd.github.raw+json", binary: true });
+      return URL.createObjectURL(new Blob([await decryptBytes(buf)], { type })); })();
+    mediaCache.set(path, p); p.catch(() => mediaCache.delete(path));
+  }
+  return mediaCache.get(path);
 }
-async function train() {
-  const v = $("#variant").value, ep = Number($("#epochs").value), se = Number($("#saveEvery").value);
-  const est = v.startsWith("xl") ? ep * 0.045 : ep * 0.02;
-  if (!await ask("Start training?", `${$("#variant").selectedOptions[0].text}, ${ep} epochs. Roughly $${(est * 0.6).toFixed(0)}–${est.toFixed(0)} depending on the GPU. It shuts itself off when done.`, "Train")) return;
-  try { await dispatch("train", `--variant ${v} --epochs ${ep} --save-every ${se} --pack ${$("#pack").value}`); toast("Training run requested"); }
+async function download(path, filename, type) {
+  try { toast("Preparing " + filename + "…"); const url = await media(path, type);
+    const a = document.createElement("a"); a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove(); }
   catch (e) { toast(e.message, true); }
 }
 
-// ------------------------------------------------------------- song: encrypted upload -> cloud
-let songKind = "vocal", songCount = 2, songTracks = new Set(["drums", "bass", "keyboard", "synth"]);
-const TRACKS = ["drums", "bass", "keyboard", "synth", "strings", "percussion", "guitar", "fx", "backing_vocals"];
-function b64enc(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
-async function encryptFile(buf) {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(cfg.key), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 200000 }, base,
-    { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, buf));
-  const out = new Uint8Array(28 + ct.length); out.set(salt, 0); out.set(iv, 16); out.set(ct, 28); return out;
+// ============================================================== state + runs
+async function loadState() {
+  const raw = await gh(`/contents/state.json?ref=${BR.state}&t=${Date.now()}`, { accept: "application/vnd.github.raw+json", okMissing: true });
+  if (raw) { try { state = await decryptJson(raw); } catch { toast("Couldn't unlock GLORE's data: check the GLORE key", true); return; } }
+  else state = state || { library: {}, mixes: {}, edits: {}, runs: [] };
+  uploads = uploads.filter((u) => !(state.library[u.id]) && !u.err);
+  render();
 }
-async function uploadEncrypted(bytes, path, progress) {
-  progress(0.35, "Uploading…");
-  const blob = await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: b64enc(bytes), encoding: "base64" }) });
-  progress(0.8, "Saving…");
-  let parent = null, baseTree = null;
-  try { const ref = await gh("/git/ref/heads/glore-uploads"); parent = ref.object.sha;
-        baseTree = (await gh(`/git/commits/${parent}`)).tree.sha; } catch {}
-  const tree = await gh("/git/trees", { method: "POST", body: JSON.stringify({ ...(baseTree ? { base_tree: baseTree } : {}),
-    tree: [{ path, mode: "100644", type: "blob", sha: blob.sha }] }) });
-  const commit = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: "GLORE upload (encrypted)", tree: tree.sha,
-    parents: parent ? [parent] : [] }) });
-  if (parent) await gh("/git/refs/heads/glore-uploads", { method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: true }) });
-  else await gh("/git/refs", { method: "POST", body: JSON.stringify({ ref: "refs/heads/glore-uploads", sha: commit.sha }) });
+async function pollRuns() {
+  let r; try { r = await gh(`/actions/workflows/${WF}/runs?per_page=12`); } catch { return; }
+  const before = runs.filter((x) => x.status !== "completed").map((x) => x.id);
+  runs = r.workflow_runs || [];
+  const finished = before.some((id) => runs.find((x) => x.id === id && x.status === "completed"));
+  if (finished) await loadState();
+  renderBusy();
+  const busy = runs.some((x) => x.status !== "completed") || Date.now() - lastDispatch < 20000;
+  clearTimeout(pollRuns.h); pollRuns.h = setTimeout(pollRuns, busy ? 8000 : 45000);
 }
-async function buildSong() {
-  const f = songSrc === "upload" ? $("#file").files[0] : null;
-  const item = songSrc === "library" ? lib().find((i) => i.id === $("#songItem").value) : null;
-  if (songSrc === "upload" && !f) return toast("Choose a vocal or a song first", true);
-  if (songSrc === "library" && !item) return toast("Pick something from your library", true);
-  if (f && f.size > 70 * 2 ** 20) return toast("That file is over 70 MB: export an MP3 or a shorter WAV", true);
-  const prompt = $("#songPrompt").value.trim() || $("#songPrompt").placeholder;
-  const lora = $("#songLora").value, seed0 = Math.floor(Math.random() * 1e9);
-  const base = (f ? f.name.replace(/\.[^.]+$/, "") : item.name).replace(/[^A-Za-z0-9 ._()+-]/g, "").slice(0, 28).trim() || "song";
-  const takes = Array.from({ length: songCount }, (_, i) => ({ name: `${base} ${i + 1}`, caption: prompt, lora: lora || undefined,
-    scale: Number($("#songScale").value), seed: seed0 + i, tracks: [...songTracks] }));
-  const bar = $("#upBar"), fill = bar.querySelector("i"), btn = $("#songBtn");
-  const progress = (p, m) => { bar.style.display = "block"; fill.style.width = Math.round(p * 100) + "%"; btn.textContent = m; };
-  btn.disabled = true;
-  const producerMode = $("#v-song").classList.contains("producer"), label = producerMode ? "Produce it" : "Build the song";
-  try {
-    let args = `--wait --kind ${songKind} --variant ${loraVariant(lora)}`;
-    if (f) {
-      progress(0.1, "Encrypting…");
-      const enc = await encryptFile(await f.arrayBuffer());
-      const path = `uploads/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.bin`;
-      await uploadEncrypted(enc, path, progress);
-      args += ` --upload ${path} --name ${argName(f.name)}`;
-    } else args += ` --item ${item.id}`;
-    args += ` --master ${$("#masterRef").value || "pack"}`;
-    if (!producerMode) {
-      args += ` --fx ${songFx} --reverb ${$("#reverb").value} --delay ${$("#delay").value} --vocal-db ${$("#vocDb").value}`;
-      if (songChops) args += ` --chops ${songChops} --chops-density ${$("#chopDen").value}`;
-      args += ` --ai-vox ${Number($("#aiVox").value) <= -25 ? "off" : $("#aiVox").value}`;
-      if (!$("#structure").checked) args += " --no-structure";
-    }
-    store.set("structure", $("#structure").checked); store.set("masterRef", $("#masterRef").value);
-    if ($("#songBpm").value) args += ` --bpm ${Number($("#songBpm").value)}`;
-    if ($("#songKey").value) args += ` --key ${$("#songKey").value.replace(" ", "_")}`;
-    progress(0.95, "Starting the cloud job…");
-    if (producerMode && $("#preview").checked) args += " --preview";
-    if (producerMode) {
-      const spec = { brief: $("#brief").value.trim(), style: songStyle, model: $("#brainModel").value,
-        takes: takes.map((t) => ({ name: t.name, lora: t.lora, scale: t.scale, seed: t.seed, pack: songStyle })) };
-      await dispatch("produce", args, JSON.stringify(spec));
-      store.set("brief", $("#brief").value); store.set("brainModel", $("#brainModel").value);
-    } else await dispatch("song", args, JSON.stringify(takes));
-    progress(1, label);
-    store.set("songLora", lora); store.set("songPrompt", $("#songPrompt").value);
-    toast(producerMode ? "The producer is on it. Watch the Takes tab" : "Uploaded. Your song is being built in the cloud");
-  } catch (e) { toast(e.message, true); btn.textContent = label; }
-  finally { btn.disabled = false; setTimeout(() => bar.style.display = "none", 1500); }
-}
-function initSong() {
-  $("#file").onchange = () => { const f = $("#file").files[0];
-    $("#fileLabel").textContent = f ? `${f.name} · ${(f.size / 2 ** 20).toFixed(1)} MB` : "Tap to choose a vocal or a song";
-    $("#drop").classList.toggle("has", !!f); };
-  $("#kindPills").onclick = (e) => { const k = e.target.dataset.k; if (!k) return; songKind = k; setKind(); };
-  $("#songCountPills").innerHTML = [1, 2, 3, 4].map((n) => `<span class="pill ${n === songCount ? "on" : ""}" data-n="${n}">${n}</span>`).join("");
-  $("#songCountPills").onclick = (e) => { const n = e.target.dataset.n; if (!n) return; songCount = Number(n);
-    document.querySelectorAll("#songCountPills .pill").forEach((p) => p.classList.toggle("on", p.dataset.n === n)); };
-  $("#trackPills").innerHTML = TRACKS.map((t) => `<span class="pill ${songTracks.has(t) ? "on" : ""}" data-t="${t}">${t.replace("_", " ")}</span>`).join("");
-  $("#trackPills").onclick = (e) => { const t = e.target.dataset.t; if (!t) return;
-    if (songTracks.has(t) && songTracks.size > 1) songTracks.delete(t); else songTracks.add(t);
-    e.target.classList.toggle("on", songTracks.has(t)); };
-  $("#songScale").oninput = () => $("#songScaleVal").textContent = Number($("#songScale").value).toFixed(2);
-  $("#songKey").innerHTML = `<option value="">Detect</option>` + $("#key").innerHTML.replace('<option value="">Any</option>', "");
-  $("#songKey").value = "";
-  $("#songPrompt").value = store.get("songPrompt", "");
-  $("#songBtn").onclick = buildSong;
+function renderBusy() {
+  const live = runs.filter((x) => x.status !== "completed");
+  $("#busy").innerHTML = live.length ? `<span class="dot"></span>${esc(live.map((x) => (x.display_title || "").replace(/^GLORE /, "")).join(", "))}` : "";
+  if (document.querySelector("#v-mixes.on")) renderRuns();
 }
 
-// ------------------------------------------------------------- library
-let libKind = "song", libFilter = "", addMode = "file", songSrc = "upload", recentTools = {};
-const KIND_LABEL = { vocal: "vocal", song: "song", beat: "beat", stem: "stem", chops: "chops", other: "other" };
-const TOOL_WORD = { stems: "Splitting into stems", clean: "Cleaning", analyse: "Finding BPM and key", lock: "Stretching", chops: "Chopping" };
-let deleting = JSON.parse(store.get("deleting", "{}"));  // id -> time tapped; hidden until the cloud confirms
-const lib = () => {
-  const all = (state && state.library) || [], ids = new Set(all.map((i) => i.id));
-  let changed = false;
-  for (const [id, t] of Object.entries(deleting))  // confirmed gone, or the request is long stale
-    if ((!id.startsWith("link:") && !ids.has(id)) || Date.now() - t > 20 * 60e3) { delete deleting[id]; changed = true; }
-  if (changed) store.set("deleting", JSON.stringify(deleting));
-  return all.filter((i) => !deleting[i.id]);
-};
-let deleteBatch = [], deleteTimer = null;
-function queueDelete(item) {
-  deleting[item.id] = Date.now(); store.set("deleting", JSON.stringify(deleting));
-  deleteBatch.push(item.id); renderLibrary();
-  clearTimeout(deleteTimer);  // taps within a few seconds go to the cloud as one request
-  deleteTimer = setTimeout(async () => {
-    const ids = deleteBatch.splice(0);
-    try { await dispatch("library", `--delete ${ids.join(",")}`); }
-    catch (e) { ids.forEach((id) => delete deleting[id]); store.set("deleting", JSON.stringify(deleting)); renderLibrary(); toast(e.message, true); }
-  }, 2500);
-}
-const fmtLen = (s) => !s ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-const argName = (n) => n.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9._()-]+/g, "_").slice(0, 70) || "audio";
-
-function itemMeta(i) {
-  return [fmtLen(i.duration), i.bpm ? `${Math.round(i.bpm * 10) / 10} BPM` : "", i.key || "", i.camelot || "",
-          i.origin === "link" && i.service ? i.service : ""].filter(Boolean).join(" · ");
-}
-function renderLibrary() {
-  // song source picker
-  const sel = $("#songItem"), keep = sel.value || store.get("songItem", "");
-  const usable = lib().filter((i) => ["vocal", "song"].includes(i.kind) || i.stem === "vocals");
-  sel.innerHTML = usable.length ? usable.map((i) => `<option value="${esc(i.id)}">${esc(i.name)} · ${esc(KIND_LABEL[i.kind] || i.kind)}${i.bpm ? ` · ${Math.round(i.bpm)} BPM` : ""}</option>`).join("")
-    : `<option value="">Nothing in your library yet</option>`;
-  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
-  const mr = $("#masterRef"), mkeep = mr.value || store.get("masterRef", "pack");
-  mr.innerHTML = `<option value="pack">Your pack's sound (Fred training tracks)</option>` +
-    lib().filter((i) => ["song", "beat"].includes(i.kind)).map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("") +
-    `<option value="none">Off: GLORE's basic master</option>`;
-  if ([...mr.options].some((o) => o.value === mkeep)) mr.value = mkeep;
-  // working + pending
-  const jobs = ((state && state.jobs) || []).filter((j) => j.mode === "tool" && !["done", "error", "stopped"].includes(j.phase));
-  const fresh = Object.entries(recentTools).filter(([, t]) => Date.now() - t.at < 25 * 60e3 && !(state && state.updated * 1000 > t.at + 60e3));
-  const pend = ((state && state.pending) || []).filter((r) => !deleting["link:" + r.id]);
-  $("#libWorking").innerHTML = (jobs.length || fresh.length || pend.length) ? `<div class="card">
-    ${jobs.map((j) => `<div class="working"><span class="dot on"></span>${esc(j.message || "Working")}</div>`).join("")}
-    ${!jobs.length ? fresh.map(([, t]) => `<div class="working"><span class="dot on"></span>${esc(t.label)}</div>`).join("") : ""}
-    ${pend.map((r) => `<div class="pending" style="margin-top:8px;display:flex;gap:10px;align-items:flex-start">
-       <div style="flex:1;min-width:0;overflow-wrap:anywhere"><span class="dim">${r.failed ? "Couldn't download:" : "Waiting for your PC:"}</span> ${esc(r.url)}
-       ${r.error ? `<div class="err">${esc(r.error)}</div>` : ""}</div>
-       <button class="ghost small" data-cancel="${esc(r.id)}">${r.failed ? "Dismiss" : "Cancel"}</button></div>`).join("")}
-    <div class="hint">Results show up below when they're done. ${pend.some((r) => !r.failed) ? "Waiting links download when GLORE is running on your PC." : ""}</div></div>` : "";
-  // list
-  const items = lib().filter((i) => !libFilter || i.kind === libFilter);
-  $("#libList").innerHTML = items.length ? items.map((i) => `<div class="item" data-id="${esc(i.id)}">
-      <div class="item-top"><b title="${esc(i.name)}">${esc(i.name)}</b><span class="tag ${esc(i.kind)}">${esc(KIND_LABEL[i.kind] || i.kind)}</span></div>
-      <div class="meta">${esc(itemMeta(i)) || "&nbsp;"}</div>
-      ${player(i.media)}
-      <div class="acts-row">
-        ${["vocal", "song"].includes(i.kind) ? `<button class="use" data-a="use">Use in song</button>` : ""}
-        ${i.kind !== "chops" && i.kind !== "stem" ? `<button class="ghost" data-a="stems">Stems</button>` : ""}
-        ${i.kind === "vocal" ? `<button class="ghost" data-a="clean">Clean</button>` : ""}
-        <button class="ghost" data-a="analyse">${i.bpm ? "Re-analyse" : "BPM & key"}</button>
-        <button class="ghost" data-a="lock">Tempo / pitch</button>
-        ${i.kind === "vocal" ? `<button class="ghost" data-a="chops">Chops</button>` : ""}
-        ${i.media ? `<span data-media="${esc(i.media)}" style="display:contents">${dl(i.media, i.name + ".mp3", "Save")}</span>` : ""}
-        <button class="ghost" data-a="delete" style="color:var(--danger)">Delete</button>
-      </div></div>`).join("")
-    : `<div class="empty">${lib().length ? "Nothing of that kind yet." : "Your library is empty. Add a vocal, a song or a link above."}</div>`;
-}
-
-function sheet(title, html, yes = "Run") { return new Promise((res) => {
-  $("#sTitle").textContent = title; $("#sBody").innerHTML = html; $("#sYes").textContent = yes; $("#sheet").classList.add("on");
-  const done = (v) => { $("#sheet").classList.remove("on"); res(v); };
-  $("#sNo").onclick = () => done(null);
-  $("#sYes").onclick = () => { const v = {}; $("#sBody").querySelectorAll("[name]").forEach((el) => {
-      v[el.name] = el.type === "checkbox" ? el.checked : el.value; }); done(v); };
-  $("#sBody").querySelectorAll(".pill-row[data-name]").forEach((row) => row.onclick = (e) => {
-    if (!e.target.dataset.v && e.target.dataset.v !== "") return;
-    row.querySelectorAll(".pill").forEach((p) => p.classList.toggle("on", p === e.target));
-    row.nextElementSibling.value = e.target.dataset.v; });
-  $("#sBody").querySelectorAll("input[type=range]").forEach((r) => { const out = r.parentElement.querySelector(".val");
-    if (out) r.oninput = () => out.textContent = r.dataset.fmt === "x" ? Number(r.value).toFixed(1) + "×" : (Number(r.value) > 0 ? "+" : "") + r.value; });
-}); }
-const pillField = (name, opts, val) => `<div class="pill-row" data-name="${name}">${opts.map(([v, l]) =>
-  `<span class="pill ${v === val ? "on" : ""}" data-v="${v}">${l}</span>`).join("")}</div><input type="hidden" name="${name}" value="${val}">`;
-
-async function runTool(op, item, sets = []) {
-  const args = [`--op ${op}`, `--item ${item.id}`, "--wait", ...sets.map((kv) => `--set ${kv}`)].join(" ");
-  await dispatch("tool", args);
-  recentTools[item.id + op] = { at: Date.now(), label: `${TOOL_WORD[op]}: ${item.name}` };
-  renderLibrary();
-  toast(`${TOOL_WORD[op]}… (a GPU starts if none is running, about 2–5 min)`);
-}
-
-async function libAction(a, item) {
-  if (a === "use") {
-    songSrc = "library"; setSrc(); $("#songItem").value = item.id;
-    songKind = item.kind === "song" ? "song" : "vocal"; setKind();
-    if (item.bpm) $("#songBpm").value = Math.round(item.bpm * 10) / 10;
-    if (item.key) $("#songKey").value = item.key;
-    return show("song");
-  }
-  if (a === "delete") {
-    if (await ask("Delete from your library?", `${item.name} is removed from the cloud volume. This can't be undone.`, "Delete"))
-      { queueDelete(item); toast(`Deleted ${item.name}`); }
-    return;
-  }
-  if (a === "analyse") return runTool("analyse", item);
-  if (a === "stems") {
-    if (!await ask("Split into stems?", `${item.name} → vocals, drums, bass and other, each added to your library.`, "Split")) return;
-    return runTool("stems", item);
-  }
-  if (a === "clean") {
-    const v = await sheet("Clean the vocal", `<p class="dim" style="font-size:14px;margin:0 0 6px">Each step runs a separate model, in this order.</p>
-      ${[["backing", "Remove backing vocals"], ["echo", "Remove echo / delay"], ["reverb", "Remove reverb"], ["noise", "Remove noise"]].map(([k, l]) =>
-        `<div class="toggle"><span>${l}</span><input type="checkbox" name="${k}" checked></div>`).join("")}`, "Clean");
-    if (!v) return;
-    const stages = ["backing", "echo", "reverb", "noise"].filter((k) => v[k]);
-    if (!stages.length) return toast("Pick at least one step", true);
-    return runTool("clean", item, [`stages=${stages.join(",")}`]);
-  }
-  if (a === "lock") {
-    const v = await sheet("Tempo and pitch", `
-      <div class="row"><div><label>From BPM</label><input name="source_bpm" type="number" inputmode="decimal" value="${item.bpm ? Math.round(item.bpm * 10) / 10 : ""}" placeholder="analyse first"></div>
-      <div><label>To BPM</label><input name="target_bpm" type="number" inputmode="decimal" value="${item.bpm ? Math.round(item.bpm) : 128}"></div></div>
-      <label>Pitch <span class="val">0</span></label><input type="range" name="pitch" min="-12" max="12" step="1" value="0">
-      <div class="hint">Stretching keeps the pitch; the pitch shift keeps the voice's character (formants). Within 0.5×–2× of the original tempo.</div>`, "Stretch");
-    if (!v) return;
-    if (!Number(v.source_bpm) || !Number(v.target_bpm)) return toast("Both BPMs are needed", true);
-    return runTool("lock", item, [`source_bpm=${Number(v.source_bpm)}`, `target_bpm=${Number(v.target_bpm)}`, `pitch=${Number(v.pitch)}`]);
-  }
-  if (a === "chops") {
-    const v = await sheet("Vocal chops", `
-      <label>Style</label>${pillField("style", [["house", "House"], ["rnb", "R&amp;B / Rap"], ["gospel", "Gospel / Soul"]], store.get("chopStyle", "house"))}
-      <div class="row"><div><label>BPM</label><input name="bpm" type="number" inputmode="decimal" value="${item.bpm ? Math.round(item.bpm * 10) / 10 : ""}" placeholder="needed"></div>
-      <div><label>Seed</label><input name="seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 999)}"></div></div>
-      <label>Amount <span class="val">1.0×</span></label><input type="range" name="density" min="0.4" max="2" step="0.1" value="1" data-fmt="x">
-      <label>Slice length <span class="val">1.0×</span></label><input type="range" name="length" min="0.5" max="2" step="0.1" value="1" data-fmt="x">
-      <label>Pitch spread <span class="val">1.0×</span></label><input type="range" name="pitch_spread" min="1" max="2" step="0.1" value="1" data-fmt="x">
-      <div class="hint">Same seed = same chop. New seed = reshuffle. The result is a chops track at the vocal's tempo, in your library.</div>`, "Chop");
-    if (!v) return;
-    if (!Number(v.bpm)) return toast("Chops need a BPM: tap 'BPM & key' first or type one", true);
-    store.set("chopStyle", v.style);
-    const sets = ["style", "bpm", "seed", "density", "length", "pitch_spread"].map((k) => `${k}=${v[k]}`);
-    if (item.key) sets.push(`key=${item.key.replace(" ", "_")}`);
-    return runTool("chops", item, sets);
-  }
-}
-
-async function addToLibrary() {
-  const btn = $("#addBtn"), bar = $("#libBar"), fill = bar.querySelector("i");
-  const progress = (p, m) => { bar.style.display = "block"; fill.style.width = Math.round(p * 100) + "%"; btn.textContent = m; };
-  btn.disabled = true;
-  try {
-    if (addMode === "link") {
-      const url = $("#linkUrl").value.trim();
-      if (!/^https?:\/\/\S+$/.test(url)) throw new Error("Paste a full link (starting with https://)");
-      await dispatch("link", `--url ${url} --kind ${libKind}`);
-      $("#linkUrl").value = "";
-      toast(/soundcloud/.test(url) ? "Downloading from SoundCloud…" : "Queued: GLORE on your PC downloads it next time it runs");
-    } else {
-      const f = $("#libFile").files[0];
-      if (!f) throw new Error("Choose a file first");
-      if (f.size > 70 * 2 ** 20) throw new Error("That file is over 70 MB: export an MP3 or a shorter WAV");
-      progress(0.1, "Encrypting…");
-      const path = `uploads/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.bin`;
-      await uploadEncrypted(await encryptFile(await f.arrayBuffer()), path, progress);
-      await dispatch("import", `--upload ${path} --name ${argName(f.name)} --kind ${libKind}`);
-      progress(1, "Add"); $("#libFile").value = ""; $("#libFile").onchange();
-      toast("Uploaded. It shows in your library in a minute or two");
-    }
-  } catch (e) { toast(e.message, true); }
-  finally { btn.disabled = false; btn.textContent = "Add"; setTimeout(() => bar.style.display = "none", 1500); }
-}
-
-function setSrc() {
-  document.querySelectorAll("#srcSeg span").forEach((x) => x.classList.toggle("on", x.dataset.s === songSrc));
-  $("#srcUpload").style.display = songSrc === "upload" ? "" : "none";
-  $("#srcLibrary").style.display = songSrc === "library" ? "" : "none";
-}
-function setKind() { document.querySelectorAll("#kindPills .pill").forEach((p) => p.classList.toggle("on", p.dataset.k === songKind)); }
-function pills(sel, cb) { $(sel).onclick = (e) => { if (e.target.dataset.v === undefined) return;
-  document.querySelectorAll(sel + " .pill").forEach((p) => p.classList.toggle("on", p === e.target)); cb(e.target.dataset.v); }; }
-let songFx = store.get("songFx", "clean"), songChops = store.get("songChops", ""), songStyle = store.get("songStyle", "house");
-function initLibrary() {
-  $("#addSeg").onclick = (e) => { const m = e.target.dataset.s; if (!m) return; addMode = m;
-    document.querySelectorAll("#addSeg span").forEach((x) => x.classList.toggle("on", x.dataset.s === m));
-    $("#addFile").style.display = m === "file" ? "" : "none"; $("#addLink").style.display = m === "link" ? "" : "none"; };
-  $("#libFile").onchange = () => { const f = $("#libFile").files[0];
-    $("#libFileLabel").textContent = f ? `${f.name} · ${(f.size / 2 ** 20).toFixed(1)} MB` : "Tap to choose audio";
-    $("#libDrop").classList.toggle("has", !!f); };
-  $("#libKind").onclick = (e) => { const k = e.target.dataset.k; if (!k) return; libKind = k;
-    document.querySelectorAll("#libKind .pill").forEach((p) => p.classList.toggle("on", p.dataset.k === k)); };
-  $("#libFilter").onclick = (e) => { if (e.target.dataset.f === undefined) return; libFilter = e.target.dataset.f;
-    document.querySelectorAll("#libFilter .pill").forEach((p) => p.classList.toggle("on", p === e.target)); renderLibrary(); };
-  $("#addBtn").onclick = addToLibrary;
-  $("#libWorking").onclick = async (e) => { const id = e.target.dataset.cancel; if (!id) return;
-    deleting["link:" + id] = Date.now(); store.set("deleting", JSON.stringify(deleting)); renderLibrary();
-    try { await dispatch("link", `--cancel ${id}`); } catch (err) { delete deleting["link:" + id]; renderLibrary(); toast(err.message, true); } };
-  $("#libList").onclick = (e) => { const b = e.target.closest("button[data-a]"); if (!b) return;
-    const item = lib().find((i) => i.id === b.closest(".item").dataset.id);
-    if (item) libAction(b.dataset.a, item).catch((err) => toast(err.message, true)); };
-  $("#srcSeg").onclick = (e) => { if (!e.target.dataset.s) return; songSrc = e.target.dataset.s; setSrc(); };
-  $("#songItem").onchange = () => { const i = lib().find((x) => x.id === $("#songItem").value); store.set("songItem", $("#songItem").value);
-    if (i) { songKind = i.kind === "song" ? "song" : "vocal"; setKind();
-      if (i.bpm) $("#songBpm").value = Math.round(i.bpm * 10) / 10; if (i.key) $("#songKey").value = i.key; } };
-  pills("#stylePills", (v) => { songStyle = v; store.set("songStyle", v); });
-  document.querySelectorAll("#stylePills .pill").forEach((p) => p.classList.toggle("on", p.dataset.v === songStyle));
-  $("#brief").value = store.get("brief", ""); $("#brainModel").value = store.get("brainModel", "standard");
-  const setMode = (m) => { $("#v-song").classList.toggle("producer", m === "producer"); store.set("songMode", m);
-    document.querySelectorAll("#modeSeg span").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
-    $("#songBtn").textContent = m === "producer" ? "Produce it" : "Build the song"; };
-  $("#modeSeg").onclick = (e) => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
-  setMode(store.get("songMode", "producer"));
-  pills("#fxPills", (v) => { songFx = v; store.set("songFx", v); });
-  pills("#chopPills", (v) => { songChops = v; store.set("songChops", v); });
-  document.querySelectorAll("#fxPills .pill").forEach((p) => p.classList.toggle("on", p.dataset.v === songFx));
-  document.querySelectorAll("#chopPills .pill").forEach((p) => p.classList.toggle("on", p.dataset.v === songChops));
-  const slide = (id, fmt) => { const r = $("#" + id); r.value = store.get(id, r.value);
-    const upd = () => { $("#" + id + "Val").textContent = fmt(Number(r.value)); store.set(id, r.value); }; r.oninput = upd; upd(); };
-  slide("reverb", (v) => Math.round(v * 100)); slide("delay", (v) => Math.round(v * 100));
-  slide("chopDen", (v) => v.toFixed(1) + "×"); slide("vocDb", (v) => (v > 0 ? "+" : "") + v + " dB");
-  slide("aiVox", (v) => v <= -25 ? "off" : v + " dB");
-  $("#structure").checked = store.get("structure", "true") !== "false";
-}
-
-// ------------------------------------------------------------- boot
-function show(v) {
-  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
+// ============================================================== views
+function show(v) { document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-  $("#nav").style.display = v === "setup" ? "none" : "flex";
-  if (v !== "setup") store.set("view", v);
+  $("nav").style.display = v === "setup" ? "none" : ""; store.set("view", v); render(); }
+const lib = () => Object.values(state?.library || {}).sort((a, b) => (b.added || 0) - (a.added || 0));
+function render() { if (!state) return; renderUploads(); renderLib(); renderPick(); renderMixes(); renderRuns(); }
+
+function strip(a) {
+  if (!a || !a.energy) return "";
+  const n = a.energy.length, step = Math.max(1, Math.ceil(n / 96)), out = [];
+  for (let i = 0; i < n; i += step) { const e = Math.max(...a.energy.slice(i, i + step)), k = a.kick[i];
+    const cls = i < a.intro_end ? "in" : i >= a.outro_start ? "out" : k ? "k" : "";
+    out.push(`<i class="${cls}" style="height:${Math.round(10 + e * 90)}%"></i>`); }
+  return `<div class="strip" title="blue = intro, pink = outro">${out.join("")}</div>`;
 }
-function initForm() {
-  const keys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  $("#key").innerHTML = `<option value="">Any</option>` + keys.flatMap((k) => [`<option>${k} minor</option>`, `<option>${k} major</option>`]).join("");
-  $("#key").value = store.get("key", "A minor");
-  $("#prompt").value = store.get("prompt", "");
-  $("#countPills").innerHTML = [1, 2, 3, 4].map((n) => `<span class="pill ${n === takesCount ? "on" : ""}" data-n="${n}">${n}</span>`).join("");
-  $("#countPills").onclick = (e) => { const n = e.target.dataset.n; if (!n) return; takesCount = Number(n);
-    document.querySelectorAll("#countPills .pill").forEach((p) => p.classList.toggle("on", p.dataset.n === n)); };
-  $("#scale").oninput = () => $("#scaleVal").textContent = Number($("#scale").value).toFixed(2);
-  $("#key").onchange = () => store.set("key", $("#key").value);
+function renderUploads() {
+  $("#uploads").innerHTML = uploads.map((u) => `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(u.name)}</div>
+    <div class="sub ${u.err ? "err" : ""}">${esc(u.msg)}</div></div></div><div class="bar"><i style="width:${Math.round(u.p * 100)}%"></i></div></div>`).join("");
 }
+function renderLib() {
+  const L = lib();
+  if (!L.length && !uploads.length) { $("#lib").innerHTML = `<div class="empty">No tracks yet. Add a few house or techno tracks to start.</div>`; return; }
+  $("#lib").innerHTML = L.map((t) => { const a = t.analysis;
+    const info = t.status === "ready" ? `<span class="bpm">${a.bpm.toFixed(a.bpm % 1 ? 1 : 0)} BPM</span> · ${clock(a.duration)} · intro ${a.intro_end} bars · outro ${a.bars - a.outro_start} bars`
+      : t.status === "error" ? `<span class="err">${esc(t.error || "couldn't read it")}</span>` : `<span class="status"><span class="dot"></span>analysing</span>`;
+    return `<div class="card"><div class="row">${keyBadge(a)}<div class="grow"><div class="title">${esc(t.title)}</div>
+      <div class="sub">${t.artist ? esc(t.artist) + " · " : ""}${info}</div></div>
+      <button class="ghost" data-act="extend" data-id="${t.id}" ${t.status !== "ready" ? "disabled" : ""}>Extend</button>
+      <button class="ghost danger" data-act="del" data-id="${t.id}" data-name="${esc(t.title)}">✕</button></div>${strip(a)}</div>`; }).join("");
+}
+// ---------- mix builder
+let picked = store.get("picked", []), opt = { order: "given", bars: 32 };
+function renderPick() {
+  const L = lib().filter((t) => t.status === "ready"); picked = picked.filter((id) => L.some((t) => t.id === id));
+  if (!L.length) { $("#pickList").innerHTML = `<div class="empty">Add and analyse a few tracks first.</div>`; return; }
+  $("#pickList").innerHTML = L.map((t) => { const i = picked.indexOf(t.id), a = t.analysis;
+    return `<div class="row pick" data-pick="${t.id}" style="padding:8px 2px;border-bottom:1px solid var(--line)">
+      <span class="num ${i >= 0 ? "on" : ""}">${i >= 0 ? i + 1 : ""}</span>${keyBadge(a)}
+      <div class="grow"><div class="title">${esc(t.title)}</div><div class="sub">${t.artist ? esc(t.artist) + " · " : ""}<span class="bpm">${a.bpm.toFixed(a.bpm % 1 ? 1 : 0)}</span> BPM · ${clock(a.duration)}</div></div></div>`; }).join("");
+  const sel = picked.map((id) => state.library[id].analysis);
+  if (sel.length) { const b = sel.map((a) => a.bpm).sort((x, y) => x - y), med = b[Math.floor(b.length / 2)];
+    $("#mixInfo").textContent = `${sel.length} picked · around ${med} BPM · ~${Math.round(sel.reduce((s, a) => s + a.duration, 0) / 60)} min of music`; }
+  else $("#mixInfo").textContent = "";
+  store.set("picked", picked);
+}
+async function buildMix() {
+  if (picked.length < 2) return toast("Pick at least two tracks", true);
+  const bpm = parseFloat($("#mixBpm").value);
+  const folder = $("#folder").value.trim() || "C:/Users/seosa/Music/GLORE"; store.set("folder", folder);
+  const spec = { name: $("#mixName").value.trim(), ids: picked, order: opt.order, bars: opt.bars, folder, ...(bpm > 60 ? { bpm } : {}) };
+  $("#mixBtn").disabled = true;
+  try { await dispatch("mix", { spec: JSON.stringify(spec) }); toast("Building your mix… it shows up under Mixes in a few minutes"); show("mixes"); }
+  catch (e) { toast(e.message, true); } finally { $("#mixBtn").disabled = false; }
+}
+// ---------- mixes / edits / runs
+function renderMixes() {
+  const M = Object.values(state.mixes || {}).sort((a, b) => b.created - a.created);
+  $("#mixList").innerHTML = M.length ? M.map((m) => { const p = m.plan;
+    const names = p.tracks.map((t) => esc(t.title)).join(" → ");
+    const tx = p.transitions.map((t) => t.kind.replace("_", " ")).join(", ");
+    return `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(m.name)}</div>
+      <div class="sub"><span class="bpm">${p.bpm} BPM</span> · ${clock(m.seconds)} · ${ago(m.created)}</div></div>
+      <button class="btn" data-act="practice" data-id="${m.id}">Practice</button></div>
+      <div class="sub" style="margin-top:8px">${names}</div><div class="hint">${esc(tx)}${p.warnings?.length ? ` · <span class="warn">${esc(p.warnings.join("; "))}</span>` : ""}</div>
+      <div class="chips"><button class="ghost" data-act="play" data-path="${m.files.mp3}">▶ Listen</button>
+      <button class="ghost" data-act="dl" data-path="${m.files.mp3}" data-fn="${esc(m.name)}.mp3" data-type="audio/mpeg">MP3</button>
+      <button class="ghost" data-act="dl" data-path="${m.files.xml}" data-fn="${esc(m.name)} (rekordbox).xml" data-type="application/xml">rekordbox file</button>
+      <button class="ghost" data-act="sheet" data-path="${m.files.sheet}">Mix sheet</button>
+      <button class="ghost danger" data-act="del" data-id="${m.id}" data-name="${esc(m.name)}">Delete</button></div><div class="slot"></div></div>`; }).join("")
+    : `<div class="empty">No mixes yet. Build one from “New mix”.</div>`;
+  const E = Object.values(state.edits || {}).sort((a, b) => b.created - a.created);
+  $("#editList").innerHTML = E.length ? E.map((e) => `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(e.title)}</div>
+      <div class="sub">${clock(e.seconds)} · +${e.bars_added} bars · ${ago(e.created)}</div></div></div>
+      <div class="chips"><button class="ghost" data-act="play" data-path="${e.files.mp3}">▶ Listen</button>
+      <button class="ghost" data-act="dl" data-path="${e.files.mp3}" data-fn="${esc(e.filename)}" data-type="audio/mpeg">MP3</button>
+      <button class="ghost" data-act="dl" data-path="${e.files.xml}" data-fn="${esc(e.title)} (rekordbox).xml" data-type="application/xml">rekordbox file</button>
+      <button class="ghost danger" data-act="del" data-id="${e.id}" data-name="${esc(e.title)}">Delete</button></div><div class="slot"></div></div>`).join("")
+    : `<div class="empty">Tap “Extend” on a track for a DJ-friendly extended mix of it.</div>`;
+}
+function renderRuns() {
+  const fails = Object.fromEntries((state?.runs || []).map((r) => [String(r.id), r]));
+  $("#runList").innerHTML = runs.slice(0, 6).map((r) => { const s = fails[String(r.id)];
+    const st = r.status !== "completed" ? `<span class="status"><span class="dot"></span>${r.status === "queued" ? "waiting for a runner" : "running"}</span>`
+      : r.conclusion === "success" ? `<span class="sub">done</span>` : `<span class="err">failed</span>`;
+    return `<div class="card"><div class="row"><div class="grow"><div class="title">${esc((r.display_title || "").replace(/^GLORE /, ""))}</div>
+      <div class="sub">${ago(new Date(r.created_at) / 1000)}${s && s.message ? " · " + esc(s.message) : ""}</div></div>${st}</div></div>`; }).join("") || `<div class="empty">Nothing yet.</div>`;
+}
+function sheet(title, body, yes, danger) { return new Promise((res) => {
+  $("#sheetBody").innerHTML = `<div class="title" style="font-size:17px">${esc(title)}</div><div class="sub" style="margin:6px 0 14px">${body}</div>
+    <div class="row"><button class="ghost" id="shNo">Cancel</button><div class="grow"></div><button class="btn" id="shYes" ${danger ? 'style="background:var(--err);color:#fff"' : ""}>${esc(yes)}</button></div>`;
+  $("#sheet").classList.add("on");
+  const done = (v) => { $("#sheet").classList.remove("on"); res(v); };
+  $("#shNo").onclick = () => done(false); $("#shYes").onclick = () => done(true); }); }
+
+document.addEventListener("click", async (e) => {
+  const pk = e.target.closest("[data-pick]");
+  if (pk) { const id = pk.dataset.pick, i = picked.indexOf(id); i >= 0 ? picked.splice(i, 1) : picked.push(id); renderPick(); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "del") {
+    if (!(await sheet(`Delete “${b.dataset.name}”?`, "It's removed from GLORE for good (your own copy of the file is untouched).", "Delete", true))) return;
+    try { await dispatch("delete", { ids: b.dataset.id }); toast("Deleting…");
+      for (const part of ["library", "mixes", "edits"]) delete state[part][b.dataset.id]; render(); } catch (err) { toast(err.message, true); }
+  } else if (act === "extend") {
+    const t = state.library[b.dataset.id], a = t.analysis;
+    if (!(await sheet(`Extend “${t.title}”`, `GLORE loops its own intro and outro (on the beat grid) so there are <b>32 bars</b> to mix in and out of.
+      Right now: intro ${a.intro_end} bars, outro ${a.bars - a.outro_start} bars.`, "Make extended version"))) return;
+    try { await dispatch("extend", { spec: JSON.stringify({ id: t.id, intro: 32, outro: 32, folder: store.get("folder", "") }) }); toast("Making the extended version…"); }
+    catch (err) { toast(err.message, true); }
+  } else if (act === "play") {
+    const slot = b.closest(".card").querySelector(".slot"); b.disabled = true; b.textContent = "Loading…";
+    try { const url = await media(b.dataset.path, "audio/mpeg"); slot.innerHTML = `<audio controls src="${url}"></audio>`; slot.firstChild.play().catch(() => {}); b.remove(); }
+    catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "▶ Listen"; }
+  } else if (act === "dl") download(b.dataset.path, b.dataset.fn, b.dataset.type);
+  else if (act === "sheet") { try { window.open(await media(b.dataset.path, "text/html"), "_blank"); } catch (err) { toast(err.message, true); } }
+  else if (act === "practice") openPractice(b.dataset.id);
+});
+
+// ============================================================== practice: the deck guide
+const KILL = -26;
+// A two-deck controller, drawn from a layout so another one (your own) can replace it later.
+const LAYOUT = {
+  w: 1000, h: 560,
+  deck: (d) => { const L = d === 1, x0 = L ? 20 : 620;
+    return { x0, jog: [x0 + 170, 235, 118], play: [x0 + 45, 480], cue: [x0 + 45, 410], sync: [x0 + 315, 55],
+             loop: [x0 + 315, 420], pads: [x0 + 140, 500, 4], tempo: [x0 + 335, 110, 230] }; },
+  mixer: (d) => { const cx = d === 1 ? 455 : 545; return { trim: [cx, 70], high: [cx, 140], mid: [cx, 205], low: [cx, 270], filter: [cx, 340], fx: [cx, 30], fader: [cx, 405, 100] }; },
+  xfader: [500, 538, 150],
+};
+function knob(id, x, y, label, r = 22) { return `<g class="knob" id="${id}" transform="translate(${x} ${y})"><circle class="ring" r="${r + 7}"/><circle class="k" r="${r}"/><line x1="0" y1="0" x2="0" y2="${-r + 5}"/><text y="${r + 15}">${label}</text></g>`; }
+function vfader(id, x, y, len, label) { return `<g class="fad" id="${id}" data-len="${len}"><rect class="track" x="${x - 5}" y="${y}" width="10" height="${len}" rx="5"/>
+  <rect class="cap" x="${x - 20}" y="${y + len - 9}" width="40" height="18" rx="4"/><text x="${x}" y="${y + len + 20}">${label}</text></g>`; }
+function rbtn(id, x, y, label, w = 64, h = 30) { return `<g class="btnr" id="${id}"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7"/><text x="${x}" y="${y + 4}" style="fill:#ececf1">${label}</text></g>`; }
+function cbtn(id, x, y, label) { return `<g class="btnc" id="${id}"><circle class="ring" cx="${x}" cy="${y}" r="34"/><circle cx="${x}" cy="${y}" r="27"/><text x="${x}" y="${y + 4}" style="fill:#ececf1">${label}</text></g>`; }
+function drawController() {
+  const L = LAYOUT; let s = `<svg class="ctl" viewBox="0 0 ${L.w} ${L.h}" xmlns="http://www.w3.org/2000/svg"><rect class="body" x="2" y="2" width="${L.w - 4}" height="${L.h - 4}" rx="22"/>`;
+  s += `<rect class="panel" x="392" y="10" width="216" height="${L.h - 20}" rx="14"/>`;
+  for (const d of [1, 2]) {
+    const D = L.deck(d), M = L.mixer(d), col = d === 1 ? "var(--d1)" : "var(--d2)";
+    s += `<g style="--lit:${col}">`;
+    s += `<g class="jog" id="d${d}-jog"><circle class="ring" cx="${D.jog[0]}" cy="${D.jog[1]}" r="${D.jog[2] + 8}"/><circle class="w" cx="${D.jog[0]}" cy="${D.jog[1]}" r="${D.jog[2]}"/>
+          <circle class="c" cx="${D.jog[0]}" cy="${D.jog[1]}" r="${D.jog[2] * 0.62}"/><g class="spin" style="transform-origin:${D.jog[0]}px ${D.jog[1]}px"><line x1="${D.jog[0]}" y1="${D.jog[1] - D.jog[2] + 14}" x2="${D.jog[0]}" y2="${D.jog[1] - D.jog[2] * 0.66}"/></g>
+          <text x="${D.jog[0]}" y="${D.jog[1] - 4}" style="font-size:22px;fill:${col}">${d}</text><text class="jt" x="${D.jog[0]}" y="${D.jog[1] + 18}"></text></g>`;
+    s += cbtn(`d${d}-play`, ...D.play, "▶ ❚❚") + cbtn(`d${d}-cue`, ...D.cue, "CUE") + rbtn(`d${d}-sync`, ...D.sync, "SYNC") + rbtn(`d${d}-loop`, ...D.loop, "LOOP");
+    for (let i = 0; i < D.pads[2]; i++) s += `<g class="pad" id="d${d}-pad${"ABCD"[i]}"><rect x="${D.pads[0] + i * 58 - 24}" y="${D.pads[1] - 20}" width="48" height="36" rx="6"/><text x="${D.pads[0] + i * 58}" y="${D.pads[1] + 3}" style="fill:#ececf1">${"ABCD"[i]}</text></g>`;
+    s += vfader(`d${d}-tempo`, D.tempo[0], D.tempo[1], D.tempo[2], "TEMPO");
+    s += knob(`d${d}-trim`, ...M.trim, "TRIM", 17) + knob(`d${d}-high`, ...M.high, "HI") + knob(`d${d}-mid`, ...M.mid, "MID") + knob(`d${d}-low`, ...M.low, "LOW") + knob(`d${d}-filter`, ...M.filter, "FILTER");
+    s += rbtn(`d${d}-fx`, M.fx[0], M.fx[1], "ECHO", 58, 24);
+    s += vfader(`d${d}-fader`, M.fader[0], M.fader[1], M.fader[2], "");
+    s += `</g>`;
+  }
+  const X = L.xfader;
+  s += `<g class="fad" id="xfader"><rect class="track" x="${X[0] - X[2] / 2}" y="${X[1] - 5}" width="${X[2]}" height="10" rx="5"/><rect class="cap" x="${X[0] - 9}" y="${X[1] - 16}" width="18" height="32" rx="4"/></g>`;
+  return s + `</svg>`;
+}
+function interp(kf, bar, dflt) {
+  if (!kf || !kf.length) return dflt;
+  if (bar <= kf[0][0]) return kf[0][1];
+  for (let i = 1; i < kf.length; i++) if (bar < kf[i][0]) { const [x0, y0] = kf[i - 1], [x1, y1] = kf[i]; return x1 === x0 ? y1 : y0 + (y1 - y0) * (bar - x0) / (x1 - x0); }
+  return kf[kf.length - 1][1];
+}
+function eqAngle(db) { return db <= KILL ? -135 : db < 0 ? -135 * (db / KILL) : Math.min(135, 135 * db / 6); }
+let P = null;
+function deckTrack(d, bar) {   // the track on (or loaded onto) deck d at this point of the mix
+  const T = P.plan.tracks.filter((t) => t.deck === d);
+  let cur = null;
+  for (const t of T) { if (t.start <= bar + 1e-6 && bar < t.start + t.length) return { t, live: true };
+    if (t.start > bar) { cur = cur || t; } }
+  // between tracks: the next one counts as loaded once its load move has passed
+  if (cur) { const ld = P.plan.moves.find((m) => m.deck === d && m.control === "load" && Math.abs(m.bar - cur.start) < cur.length && m.bar <= cur.start);
+    if (ld && ld.bar <= bar) return { t: cur, live: false }; }
+  return null;
+}
+function deckPos(t, bar) {   // seconds into the deck's own file
+  const a = state.library[t.id]?.analysis; if (!a) return 0;
+  let rel = Math.max(0, bar - t.start), acc = 0;
+  for (const s of t.segments) { if (rel < acc + s.bars || s === t.segments[t.segments.length - 1]) return a.first_downbeat + (s.src + rel - acc) * a.bar_seconds; acc += s.bars; }
+  return 0;
+}
+function setKnob(id, deg) { const g = document.getElementById(id); if (g) g.querySelector("line").setAttribute("transform", `rotate(${deg})`); }
+function setFader(id, v) { const g = document.getElementById(id); if (!g) return; const tr = g.querySelector(".track"), cap = g.querySelector(".cap");
+  const y = +tr.getAttribute("y"), len = +tr.getAttribute("height"); cap.setAttribute("y", y + (1 - v) * len - 9); }
+function lit(id, on) { const g = document.getElementById(id); if (g) g.classList.toggle("on", !!on); }
+function moveEl(m) { const c = m.control;
+  if (c === "load") return `d${m.deck}-jog`;
+  if (c === "play") return `d${m.deck}-play`;
+  if (["low", "mid", "high", "filter", "fader", "loop", "fx", "trim", "sync"].includes(c)) return `d${m.deck}-${c}`;
+  return `d${m.deck}-jog`; }
+
+async function openPractice(id) {
+  const mix = state.mixes[id]; if (!mix) return;
+  P = { mix, plan: mix.plan, raf: 0 };
+  $("#pTitle").textContent = mix.name; $("#pStage").innerHTML = drawController();
+  const total = mix.seconds, tl = $("#pTL"); let h = "";
+  for (const t of mix.plan.tracks) { const l = t.start * mix.plan.bar_seconds / total * 100, w = t.length * mix.plan.bar_seconds / total * 100;
+    h += `<div class="seg d${t.deck}" style="left:${l}%;width:${w}%" title="${esc(t.title)}"></div>`; }
+  for (const m of mix.plan.moves) if (["low", "play"].includes(m.control)) h += `<div class="mk" style="left:${m.t / total * 100}%"></div>`;
+  tl.innerHTML = h + `<div class="ph" id="pPh"></div>`;
+  $("#practice").classList.add("on"); $("#pWhat").textContent = "Loading the mix…"; $("#pPlay").disabled = true;
+  const au = $("#pAudio");
+  try { au.src = await media(mix.files.mp3, "audio/mpeg"); $("#pWhat").textContent = "Press ▶ to start"; $("#pPlay").disabled = false; }
+  catch (e) { $("#pWhat").textContent = "Couldn't load the audio: " + e.message; }
+  $("#pLead").value = String(store.get("lead", 3));
+  tick(); cancelAnimationFrame(P.raf); const loop = () => { tick(); P.raf = requestAnimationFrame(loop); }; loop();
+}
+function closePractice() { if (P) cancelAnimationFrame(P.raf); $("#pAudio").pause(); $("#practice").classList.remove("on"); P = null; }
+function tick() {
+  if (!P) return;
+  const au = $("#pAudio"), t = au.currentTime || 0, plan = P.plan, bar = t / plan.bar_seconds, lead = +$("#pLead").value;
+  $("#pClock").textContent = `${clock(t)} / ${clock(P.mix.seconds)} · ${plan.bpm} BPM · bar ${Math.floor(bar) + 1}`;
+  $("#pPh") && ($("#pPh").style.left = (t / P.mix.seconds * 100) + "%");
+  for (const d of [1, 2]) {
+    const dt = deckTrack(d, bar), A = dt?.t.auto;
+    const v = (c, df) => dt ? interp(A[c], bar, df) : df;
+    setKnob(`d${d}-high`, eqAngle(v("high", 0))); setKnob(`d${d}-mid`, eqAngle(v("mid", 0))); setKnob(`d${d}-low`, eqAngle(v("low", 0)));
+    setKnob(`d${d}-filter`, 135 * v("filter", 0)); setKnob(`d${d}-trim`, dt ? Math.max(-135, Math.min(135, dt.t.trim_db * 9)) : 0);
+    setFader(`d${d}-fader`, dt ? (dt.live ? v("fader", 1) : 0) : 0);
+    setFader(`d${d}-tempo`, dt ? 0.5 - Math.max(-0.5, Math.min(0.5, dt.t.pitch_pct / 16)) : 0.5);
+    const playing = dt && dt.live && !au.paused; lit(`d${d}-play`, dt && dt.live); lit(`d${d}-sync`, !!dt);
+    const echo = dt && (A.echo || []).some(([a, b]) => bar >= a && bar < b); lit(`d${d}-fx`, echo);
+    const inLoop = dt && dt.live && (() => { let rel = bar - dt.t.start, acc = 0; for (const s of dt.t.segments) { if (rel < acc + s.bars) return s.loop; acc += s.bars; } return false; })();
+    lit(`d${d}-loop`, inLoop);
+    const jog = document.getElementById(`d${d}-jog`); if (jog) { const sp = jog.querySelector(".spin");
+      const pos = dt ? deckPos(dt.t, dt.live ? bar : dt.t.start) : 0; sp.style.transform = `rotate(${(pos * 200) % 360}deg)`;
+      jog.querySelector(".jt").textContent = dt ? clock(pos) : ""; }
+    $(`#pD${d}`).textContent = dt ? dt.t.title : "–";
+    $(`#pD${d}s`).textContent = dt ? `${dt.live ? (playing ? "playing" : "paused") : "loaded"} · ${clock(deckPos(dt.t, dt.live ? bar : dt.t.start))} · ${dt.t.pitch_pct >= 0 ? "+" : ""}${dt.t.pitch_pct}% · ${dt.t.camelot}` : "";
+  }
+  setFader("xfader", 0.5);
+  // the countdown: the next move, warned `lead` seconds ahead; moves with a length stay highlighted while they run
+  document.querySelectorAll(".ctl .soon, .ctl .act").forEach((g) => g.classList.remove("soon", "act"));
+  const M = plan.moves, active = M.filter((m) => t >= m.t && t < m.t + Math.max(m.dur, 0.9));
+  const upcoming = M.filter((m) => m.t > t);
+  const nxt = upcoming[0], same = nxt ? upcoming.filter((m) => Math.abs(m.t - nxt.t) < 0.05) : [];
+  for (const m of active) document.getElementById(moveEl(m))?.classList.add("act");
+  if (nxt && nxt.t - t <= lead) for (const m of same) document.getElementById(moveEl(m))?.classList.add("soon");
+  const meter = $("#pMeter"), what = $("#pWhat");
+  const tagD = (m) => `<span class="dl" style="background:var(--d${m.deck})">DECK ${m.deck}</span>`;
+  if (active.length && (!nxt || nxt.t - t > lead)) {
+    const m = active[active.length - 1]; meter.classList.add("now");
+    meter.firstChild.style.width = (m.dur ? Math.min(1, (t - m.t) / m.dur) * 100 : 100) + "%";
+    what.innerHTML = `${tagD(m)}NOW: ${esc(m.text)}${m.dur ? ` <span class="sub mono">${(m.t + m.dur - t).toFixed(1)} s left</span>` : ""}`;
+  } else if (nxt) {
+    meter.classList.remove("now"); const left = nxt.t - t;
+    meter.firstChild.style.width = (left <= lead ? (1 - left / lead) * 100 : 0) + "%";
+    what.innerHTML = `${tagD(nxt)}${esc(same.map((m) => m.text).join("  +  "))} <span class="sub mono">in ${left.toFixed(1)} s</span>`;
+  } else { meter.classList.remove("now"); meter.firstChild.style.width = "0"; what.textContent = au.ended ? "That's the mix. Nice." : "Let it ride to the end."; }
+  const later = upcoming.filter((m) => !same.includes(m)).slice(0, 2);
+  $("#pNext").innerHTML = later.map((m) => `<span class="mono">${clock(m.t)}</span> Deck ${m.deck}: ${esc(m.text)}`).join(" &nbsp;·&nbsp; ");
+  $("#pPlay").textContent = au.paused ? "▶" : "❚❚";
+}
+$("#pClose").onclick = closePractice;
+$("#pPlay").onclick = () => { const au = $("#pAudio"); au.paused ? au.play() : au.pause(); };
+$("#pLead").onchange = () => store.set("lead", +$("#pLead").value);
+$("#pTL").onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(), au = $("#pAudio"); if (!P) return;
+  au.currentTime = Math.max(0, (e.clientX - r.left) / r.width * P.mix.seconds); };
+document.addEventListener("keydown", (e) => { if (!P) return; if (e.code === "Space") { e.preventDefault(); $("#pPlay").click(); }
+  if (e.key === "Escape") closePractice(); if (e.key === "ArrowRight") $("#pAudio").currentTime += 10; if (e.key === "ArrowLeft") $("#pAudio").currentTime -= 10; });
+
+// ============================================================== start
+function pills(sel, key) { $(sel).onclick = (e) => { const v = e.target.dataset.v; if (v === undefined) return;
+  opt[key] = key === "bars" ? +v : v; document.querySelectorAll(sel + " .pill").forEach((p) => p.classList.toggle("on", p.dataset.v === v)); }; }
 async function connect() {
   cfg.token = $("#tok").value.trim(); cfg.key = $("#wkey").value; cfg.repo = $("#repo").value.trim() || "Astr0h/GLORE";
   if (!cfg.token || !cfg.key) return toast("Fill in the token and the key", true);
   try { await gh(""); } catch (e) { return toast(e.message, true); }
-  store.set("token", cfg.token); store.set("key", cfg.key); store.set("repo", cfg.repo);
-  start();
+  store.set("token", cfg.token); store.set("key", cfg.key); store.set("repo", cfg.repo); start();
 }
 async function start() {
-  show(store.get("view", "song"));
+  show(store.get("view", "tracks"));
   try { await loadState(); } catch (e) { toast(e.message, true); }
-  if (!state) toast("No status yet: tap ↻ to ask the cloud for one");
   pollRuns();
-  setInterval(pollRuns, 20000);
-  // While GPUs run, keep the status file fresh (a small status run every 4 min while the app is open)
-  setInterval(() => { if (document.visibilityState === "visible" && state && (state.active_pods || []).length &&
-                          !runs.some((r) => r.status !== "completed")) dispatch("status").catch(() => {}); }, 240000);
 }
-
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => show(b.dataset.v));
 $("#connectBtn").onclick = connect;
-$("#genBtn").onclick = generate;
-$("#trainBtn").onclick = train;
-$("#refreshBtn").onclick = async () => { try { await dispatch("status"); toast("Asking the cloud for fresh status…"); } catch (e) { toast(e.message, true); } };
-$("#checkBtn").onclick = async () => { try { await dispatch("check"); toast("Connection check started"); } catch (e) { toast(e.message, true); } };
-$("#stopBtn").onclick = async () => { if (await ask("Stop all GPUs?", "Anything running stops now. Training keeps its checkpoints.", "Stop"))
-  try { await dispatch("stop"); toast("Stopping…"); } catch (e) { toast(e.message, true); } };
-$("#logoutBtn").onclick = async () => { if (await ask("Disconnect this device?", "Removes the token and key from this browser.", "Disconnect")) {
-  ["token", "key"].forEach(store.del); location.reload(); } };
+$("#refreshBtn").onclick = async () => { try { await loadState(); await pollRuns(); toast("Up to date"); } catch (e) { toast(e.message, true); } };
+$("#refreshBtn").oncontextmenu = (e) => { e.preventDefault(); sheet("Disconnect this device?", "Removes the token and key from this browser.", "Disconnect", true)
+  .then((y) => { if (y) { store.del("token"); store.del("key"); location.reload(); } }); };
+$("#drop").onclick = () => $("#file").click();
+$("#file").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+$("#drop").ondragover = (e) => e.preventDefault();
+$("#drop").ondrop = (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); };
+$("#mixBtn").onclick = buildMix;
+$("#folder").value = store.get("folder", "");
+$("#repo").value = cfg.repo;
+pills("#orderPills", "order"); pills("#barsPills", "bars");
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg.token) pollRuns(); });
-initForm();
-initSong();
-initLibrary();
 if (cfg.token && cfg.key) start(); else show("setup");
 </script>
 </body>

@@ -121,6 +121,8 @@ audio { width: 100%; margin-top: 10px; height: 36px; }
 .ctl .ring { fill: none; stroke: var(--lit); stroke-width: 4; opacity: 0; }
 .ctl .soon .ring, .ctl .act .ring { opacity: 1; }
 @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+.rot { display: none; text-align: center; color: var(--dim); font-size: 12px; padding: 6px; }
+@media (orientation: portrait) and (max-width: 700px) { .rot { display: block; } }
 </style>
 </head>
 <body>
@@ -203,6 +205,7 @@ audio { width: 100%; margin-top: 10px; height: 36px; }
   <div class="decks"><div class="deckinfo d1"><div class="lab">DECK 1</div><div class="t" id="pD1">–</div><div class="sub mono" id="pD1s"></div></div>
     <div class="deckinfo d2"><div class="lab">DECK 2</div><div class="t" id="pD2">–</div><div class="sub mono" id="pD2s"></div></div></div>
   <div class="timeline" id="pTL"></div>
+  <div class="rot">Turn your phone sideways for a bigger deck</div>
   <div class="stage" id="pStage"></div>
   <div class="count">
     <div class="what" id="pWhat">Press ▶ to start</div>
